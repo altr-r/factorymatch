@@ -88,6 +88,14 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 		authed(models.RoleBuyer),
 	))
 
+	// Buyer Manufacturing-Order History (FAC-10).
+	mux.Handle("GET /api/buyer/orders", chain(
+		h.listBuyerOrderHistory,
+		middleware.Logger,
+		middleware.CORS(cfg.FrontendOrigin),
+		authed(models.RoleBuyer),
+	))
+
 	// 1.5 Workshop Shortlisting (buyer only).
 	mux.Handle("GET /api/buyer/shortlist", chain(h.listShortlist, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
 	mux.Handle("POST /api/buyer/shortlist", chain(h.addShortlist, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
