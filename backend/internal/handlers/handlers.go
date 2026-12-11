@@ -95,6 +95,14 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 		authed(models.RoleBuyer),
 	))
 
+// Buyer Manufacturing-Order History (FAC-10).
+	mux.Handle("GET /api/buyer/orders", chain(
+		h.listBuyerOrderHistory,
+		middleware.Logger,
+		middleware.CORS(cfg.FrontendOrigin),
+		authed(models.RoleBuyer),
+	))
+
 	// 1.1.2 Buyer RFQ History (FAC-13).
 	mux.Handle("GET /api/buyer/rfqs", chain(
 		h.listBuyerRFQHistory,
