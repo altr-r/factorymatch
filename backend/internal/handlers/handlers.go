@@ -56,6 +56,13 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 	mux.Handle("GET /api/auth/me", chain(h.me, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed()))
 	mux.Handle("GET /api/auth/me/status", chain(h.meStatus, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed()))
 
+	// C.2 Administrator Verification and Access Management (admin only).
+	mux.Handle("GET /api/admin/workshops", chain(h.listAdminWorkshops, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleAdmin)))
+	mux.Handle("GET /api/admin/workshops/{id}", chain(h.getAdminWorkshop, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleAdmin)))
+	mux.Handle("POST /api/admin/workshops/{id}/verify", chain(h.verifyWorkshop, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleAdmin)))
+	mux.Handle("GET /api/admin/users", chain(h.listAdminUsers, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleAdmin)))
+	mux.Handle("PATCH /api/admin/users/{id}/status", chain(h.updateAdminUserStatus, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleAdmin)))
+
 	// 1.2 Manufacturer Workshop Profile.
 	mux.Handle("GET /api/manufacturer/workshop", chain(h.getMyWorkshop, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 	mux.Handle("POST /api/workshops", chain(h.createWorkshop, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
@@ -88,9 +95,17 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 		authed(models.RoleBuyer),
 	))
 
-	// Buyer Manufacturing-Order History (FAC-10).
+// Buyer Manufacturing-Order History (FAC-10).
 	mux.Handle("GET /api/buyer/orders", chain(
 		h.listBuyerOrderHistory,
+		middleware.Logger,
+		middleware.CORS(cfg.FrontendOrigin),
+		authed(models.RoleBuyer),
+	))
+
+	// 1.1.2 Buyer RFQ History (FAC-13).
+	mux.Handle("GET /api/buyer/rfqs", chain(
+		h.listBuyerRFQHistory,
 		middleware.Logger,
 		middleware.CORS(cfg.FrontendOrigin),
 		authed(models.RoleBuyer),
