@@ -1,119 +1,152 @@
-## Tech stack (from the requirements doc)
+# FactoryMatch
+
+FactoryMatch is a B2B manufacturing sourcing platform for Bangladesh, built by
+CSE471 Group 8. Buyers publish requests for quotation (RFQs), verified
+manufacturers respond with quotations, and accepted quotations become
+manufacturing orders that are tracked through sampling, production,
+inspection, and delivery.
+
+## Tech stack
 
 | Layer | Choice |
 | ----- | ------ |
-| Backend language | Go 1.25.1 |
-| Frontend framework | React + Vite |
+| Backend | Go 1.25.1, standard library `net/http` |
+| Frontend | React 19 + Vite 8 (JavaScript) |
 | Styling | Tailwind CSS v4 |
+| Routing / server state | React Router 7, TanStack Query 5 |
 | Database | PostgreSQL 16 |
 | ORM | GORM |
-| Deployment | Railway / AWS |
+| Auth | bcrypt passwords, HMAC-SHA256 JWT (24 h) |
+
+## Current status
+
+The backend is partially implemented (31 routes mounted, including
+`/healthz` and static uploads). The frontend structure is in place: Tailwind
+v4, React Router, and TanStack Query are wired, with 18 page shells,
+role-based protected routes, and layout components. Pages are shells for now —
+the API client (`frontend/src/services/api.js`) is a TODO map of the backend
+endpoints, not yet implemented.
+
+| Feature | Status |
+| ------- | ------ |
+| C.1 Registration & login | Done |
+| C.2 Admin verification & access management | Done (verification documents deferred) |
+| 1.1 Buyer organization profile (+ RFQ/order history) | Done |
+| 1.2 Manufacturer workshop profile + photos | Done |
+| 1.3 Capability catalogue | Not started |
+| 1.4 Workshop search | Done |
+| 1.5 Workshop shortlisting | Done |
+| Module 2 (2.1–2.5 RFQ creation, drawings, matching, clarifications, status) | Not started |
+| 3.3 Quotation comparison | Done |
+| 3.1, 3.2, 3.4, 3.5 (quotation submission/revision, award, order generation) | Not started |
+| Module 4 (4.1–4.5 samples, milestones, inspections, delivery, dashboard) | Not started |
+| Frontend pages | Structure wired (18 page shells, role routes); API client not yet implemented |
+
+Note: buyer RFQ/order history and quotation comparison return real data only
+once Module 2/3 endpoints exist to create RFQs, quotations, and orders; until
+then they work against seeded database rows.
 
 ## Layout
 
 ```
 factorymatch/
-  docker-compose.yml   Postgres for local dev
-  backend/             Go API (net/http + GORM) — see backend/README.md
+  docker-compose.yml   PostgreSQL 16 for local development
+  backend/             Go API — see backend/README.md
     cmd/server/        entry point
-    internal/          config, db, models, auth, middleware, handlers
-  frontend/            React + Vite + Tailwind — see frontend/README.md
-    src/
-      pages/           one page per feature (C.1/C.2, Modules 1–4)
-      components/      Layout, Navbar, Sidebar, ProtectedRoute
-      services/api.js  every backend endpoint
-      context/         AuthContext (login state)
+    internal/          config, db, models, auth, middleware, services, handlers
+  frontend/            React + Vite app — see frontend/README.md
+    src/               App.jsx, main.jsx, index.css (starter page for now)
 ```
 
-## Run it
+## Run it locally
+
+Prerequisites: Go 1.25.1, Node.js (for Vite 8), Docker with Compose.
 
 ```bash
-# 1. Database
+# 1. Database (from the repo root)
 docker compose up -d db
 
-# 2. Backend (terminal 1)
+# 2. Backend (terminal 1, from the repo root)
 cd backend
-cp .env
-go run ./cmd/server        # :8080, /healthz
+export DATABASE_URL="postgres://factorymatch:factorymatch@localhost:5432/factorymatch?sslmode=disable"
+export JWT_SECRET="change-me-for-local-dev"
+export FRONTEND_ORIGIN="http://localhost:5173"
+go run ./cmd/server        # http://localhost:8080, GET /healthz
+```
 
-# 3. Frontend (terminal 2)
+The backend reads configuration from environment variables only; it does not
+load a `.env` file automatically. `backend/.env.example` documents the
+variables. Without `DATABASE_URL` the server still starts and answers
+`/healthz`, but database-backed routes return 503.
+
+```bash
+# 3. Frontend (terminal 2, from the repo root)
 cd frontend
-cp .env.example .env
+cp .env.example .env       # VITE_API_URL=http://localhost:8080
 npm install
 npm run dev                # http://localhost:5173
 ```
 
+## Contributing
 
-# Contributing to FactoryMatch
-
-## Who owns what
+### Who owns what
 
 | Area | Owner | Jira |
 | ---- | ----- | ---- |
-| C.1 Registration & Login | Arafat Rahman Siam | FAC-8 |
-| 1.2 Workshop Profile | Arafat Rahman Siam | FAC-6 |
-| 1.1 Buyer Profile | Abdullah Al Noman | FAC-5 |
-| 1.4 Workshop Search | Abdullah Al Noman | FAC-3 |
-| 1.3 Capability Catalogue | Ziaur Rahman Zia | FAC-7 |
-| 1.5 Shortlist | Abrar Md. Mohtasim Mahir | FAC-4 |
+| C.1 Registration & login | Arafat Rahman Siam | FAC-8 |
+| C.2 Admin verification & access | Arafat Rahman Siam | FAC-41 |
+| 1.2 Workshop profile | Arafat Rahman Siam | FAC-6 |
+| 2.2 Technical drawing upload | Arafat Rahman Siam | FAC-36 |
+| 1.1 Buyer profile + history | Abdullah Al Noman | FAC-5 |
+| 1.4 Workshop search | Abdullah Al Noman | FAC-3 |
+| 2.1 RFQ creation | Abdullah Al Noman | FAC-27 |
+| 1.3 Capability catalogue | Ziaur Rahman Zia | FAC-7 |
+| 1.5 Shortlisting | Abrar Md. Mohtasim Mahir | FAC-4 |
 
-Work only on your own area. If a change touches someone else's feature, talk to them first.
+Remaining Module 2–4 cards are on the Jira board, mostly unassigned. Work
+only on your own area; if a change touches someone else's feature, talk to
+them first.
 
-## Branch workflow
+### Branch workflow
 
-Never push directly to `main`. (If the default branch is named something else, use that instead of `main` below.)
+Never push directly to `main`.
 
 ```bash
-git checkout main
+git switch main
 git pull
-git checkout -b feature/FAC-15-registration-api
+git switch -c feature/FAC-36-drawing-upload
 ```
-
-Branch names:
 
 | Kind | Format | Example |
 | ---- | ------ | ------- |
-| Feature | `feature/<Jira-key>-<short-name>` | `feature/FAC-15-registration-api` |
+| Feature | `feature/<Jira-key>-<short-name>` | `feature/FAC-36-drawing-upload` |
 | Fix | `fix/<Jira-key>-<short-name>` | `fix/FAC-18-login-401-message` |
 | Docs | `docs/<short-name>` | `docs/readme-backend-setup` |
 
-One branch per feature or fix. A branch named after the Jira card makes it obvious what it is for.
+One branch per feature or fix.
 
-## Before you push
+### Before you push
 
 ```bash
-gofmt -l backend/          # must print nothing
-cd backend && go vet ./... && go build ./...
-cd frontend && npm run build
+gofmt -l backend/                    # must print nothing
+cd backend && go vet ./... && go test ./... && go build ./...
+cd ../frontend && npm run lint && npm run build
 ```
 
-## Commit and open a PR
+### Commit and open a PR
 
 ```bash
 git add <only the files you changed>
-git commit -m "Add registration endpoint (FAC-15)"
-git push -u origin feature/FAC-15-registration-api
+git commit -m "feat(backend): add drawing upload (FAC-36)"
+git push -u origin feature/FAC-36-drawing-upload
 ```
 
-Then open a pull request to `main` on GitHub. In the PR description, write:
+Open a pull request to `main` on GitHub. In the description, write what the
+change does, the Jira card, and how you tested it. Ask one teammate to review
+before merging. After merge, delete the branch locally and on GitHub.
 
-- What the change does
-- The Jira card (e.g. FAC-15)
-- How you tested it (Postman collection, commands run)
+### Rules
 
-Ask one teammate to review before merging. After merge, delete the branch:
-
-```bash
-git checkout main
-git pull
-git branch -d feature/FAC-15-registration-api
-```
-
-## Rules
-
-- Never commit `.env`, `node_modules/`, `dist/`, or `uploads/` — they are already in `.gitignore`.
+- Never commit `.env`, `node_modules/`, `dist/`, or `uploads/`.
 - Keep PRs small: one feature, one review.
 - Don't rewrite history on `main` (no force-push).
-- If a step in `PLAN-C1-1.2.md` turns out wrong, fix the plan in the same PR.
-
-
