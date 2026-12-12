@@ -1,29 +1,112 @@
-// API client for the FactoryMatch backend.
-//
-// TODO (code along):
-//   - a request() wrapper using native fetch: base URL from VITE_API_URL,
-//     JSON in/out, Bearer token from localStorage, throws on non-2xx with
-//     the backend's {error} message. No Axios.
-//   - one function per endpoint, grouped as below. Pages consume these
-//     through TanStack Query (useQuery/useMutation), not useEffect.
-//
-// Backend ready:
-//   C.1:  register, login, logout, getMe, getAccountStatus
-//   C.2:  listAdminWorkshops(status), getAdminWorkshop(id),
-//         verifyWorkshop(id, action, note),
-//         listAdminUsers(role, status), updateAdminUserStatus(id, status)
-//         (PATCH needs backend CORS Allow-Methods updated first)
-//   1.1:  getBuyerProfile, createBuyerProfile, updateBuyerProfile,
-//         listBuyerRFQs, listBuyerOrders
-//         (history is empty until Module 2/3 or seeded rows exist)
-//   1.2:  createWorkshop, getWorkshop, updateWorkshop,
-//         getPublicWorkshop, getMyWorkshop,
-//         uploadWorkshopPhoto, listWorkshopPhotos, deleteWorkshopPhoto
-//   1.4:  searchWorkshops({process, material, district, keyword})
-//   1.5:  listShortlist, addShortlist, removeShortlist,
-//         listShortlistRecipients
-//   3.3:  compareQuotations(rfqId)
-//
-// Backend not implemented yet; keep these pages as shells:
-//   1.3 capability catalogue, all Module 2 (2.1-2.5),
-//   3.1/3.2/3.4/3.5, all Module 4 (4.1-4.5).
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080'
+
+async function request(path, { method = 'GET', body } = {}) {
+  const headers = {}
+  const token = localStorage.getItem('token')
+  if (token) headers.Authorization = `Bearer ${token}`
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (response.status === 204) return null
+
+  const text = await response.text()
+  let payload = null
+  if (text) {
+    try {
+      payload = JSON.parse(text)
+    } catch {
+      payload = null
+    }
+  }
+  if (!response.ok) {
+    const error = new Error(payload?.error || `Request failed (${response.status})`)
+    error.status = response.status
+    throw error
+  }
+  return payload
+}
+
+export function getMyWorkshop() {
+  return request('/api/manufacturer/workshop')
+}
+
+export function listCapabilities(workshopId) {
+  return request(`/api/workshops/${workshopId}/capabilities`)
+}
+
+export function createCapability(workshopId, capability) {
+  return request(`/api/workshops/${workshopId}/capabilities`, {
+    method: 'POST',
+    body: capability,
+  })
+}
+
+export function updateCapability(workshopId, capabilityId, capability) {
+  return request(`/api/workshops/${workshopId}/capabilities/${capabilityId}`, {
+    method: 'PUT',
+    body: capability,
+  })
+}
+
+export function deleteCapability(workshopId, capabilityId) {
+  return request(`/api/workshops/${workshopId}/capabilities/${capabilityId}`, {
+    method: 'DELETE',
+  })
+}
+
+export function getCurrentUser() {
+  return request('/api/auth/me')
+}
+
+export function getRFQMatches(rfqId, district = '') {
+  const query = district ? `?district=${encodeURIComponent(district)}` : ''
+  return request(`/api/buyer/rfqs/${rfqId}/matches${query}`)
+}
+
+export function getBuyerRFQInvitations(rfqId) {
+  return request(`/api/buyer/rfqs/${rfqId}/invitations`)
+}
+
+export function createRFQInvitations(rfqId, workshopIds, district = '') {
+  return request(`/api/buyer/rfqs/${rfqId}/invitations`, {
+    method: 'POST',
+    body: { workshop_ids: workshopIds, district },
+  })
+}
+
+export function listManufacturerInvitations() {
+  return request('/api/manufacturer/invitations')
+}
+
+export function respondToRFQInvitation(invitationId, status) {
+  return request(`/api/manufacturer/invitations/${invitationId}`, {
+    method: 'PATCH',
+    body: { status },
+  })
+}
+
+export function getBuyerRFQClarifications(rfqId) {
+  return request(`/api/buyer/rfqs/${rfqId}/clarifications`)
+}
+
+export function createBuyerRFQClarification(rfqId, invitationId, message) {
+  return request(`/api/buyer/rfqs/${rfqId}/invitations/${invitationId}/clarifications`, {
+    method: 'POST',
+    body: { message },
+  })
+}
+
+export function getManufacturerClarificationThread(invitationId) {
+  return request(`/api/manufacturer/invitations/${invitationId}/clarifications`)
+}
+
+export function createManufacturerClarification(invitationId, message) {
+  return request(`/api/manufacturer/invitations/${invitationId}/clarifications`, {
+    method: 'POST',
+    body: { message },
+  })
+}

@@ -13,8 +13,7 @@ import (
 	"factorymatch/internal/auth"
 	"factorymatch/internal/config"
 	"factorymatch/internal/models"
-	"gorm.io/driver/postgres"
-	"gorm.io/gorm"
+	"factorymatch/internal/testsupport"
 )
 
 func TestRFQStatusPreflight(t *testing.T) {
@@ -35,7 +34,7 @@ func TestRFQStatusAPI(t *testing.T) {
 	if dsn == "" {
 		t.Skip("TEST_DATABASE_URL is not configured")
 	}
-	database, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	database, err := testsupport.Open(dsn)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -20,12 +20,14 @@ inspection, and delivery.
 
 ## Current status
 
-The backend is partially implemented (31 routes mounted, including
-`/healthz` and static uploads). The frontend structure is in place: Tailwind
-v4, React Router, and TanStack Query are wired, with 18 page shells,
-role-based protected routes, and layout components. Pages are shells for now —
-the API client (`frontend/src/services/api.js`) is a TODO map of the backend
-endpoints, not yet implemented.
+The backend is partially implemented (51 routes mounted, including
+`OPTIONS /api/`, `/healthz`, and static uploads). The frontend structure is
+in place: Tailwind v4, React Router, and TanStack Query are wired, with a
+route registry and shared layout components. Capability catalogue, RFQ
+invitation, and clarification pages call their APIs, but frontend sign-in and
+session restoration are not wired yet, so those pages are not reachable
+end-to-end through normal sign-in. Most other feature routes remain page
+shells.
 
 | Feature | Status |
 | ------- | ------ |
@@ -33,14 +35,14 @@ endpoints, not yet implemented.
 | C.2 Admin verification & access management | Done (verification documents deferred) |
 | 1.1 Buyer organization profile (+ RFQ/order history) | Done |
 | 1.2 Manufacturer workshop profile + photos | Done |
-| 1.3 Capability catalogue | Not started |
+| 1.3 Capability catalogue | Partial (catalogue API and page; app sign-in UI remains unwired) |
 | 1.4 Workshop search | Done |
 | 1.5 Workshop shortlisting | Done |
-| Module 2 (2.1–2.5 RFQ creation, drawings, matching, clarifications, status) | Not started |
+| Module 2 (2.1–2.5 RFQ creation, drawings, matching, clarifications, status) | Partial (2.1, 2.3, 2.4, and 2.5 backends; drawings remain planned; frontend auth remains unwired) |
 | 3.3 Quotation comparison | Done |
 | 3.1, 3.2, 3.4, 3.5 (quotation submission/revision, award, order generation) | Not started |
 | Module 4 (4.1–4.5 samples, milestones, inspections, delivery, dashboard) | Not started |
-| Frontend pages | Structure wired (18 page shells, role routes); API client not yet implemented |
+| Frontend pages | Capability, invitation, and clarification pages are API-wired but frontend-partial until sign-in/session restoration lands; remaining routes mostly shells |
 
 Note: buyer RFQ/order history and quotation comparison return real data only
 once Module 2/3 endpoints exist to create RFQs, quotations, and orders; until

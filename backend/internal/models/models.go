@@ -67,12 +67,13 @@ type Workshop struct {
 	// VerificationStatus is the C.2 review state: pending, under-review,
 	// correction-requested or approved. VerificationNote records the admin's
 	// reason (e.g. why a correction was requested).
-	VerificationStatus string     `json:"verification_status"`
-	VerificationNote   string     `json:"verification_note"`
-	CreatedAt          time.Time  `json:"created_at"`
-	UpdatedAt          time.Time  `json:"updated_at"`
-	VerifiedBy         *uint      `json:"verified_by"`
-	VerifiedAt         *time.Time `json:"verified_at"`
+	VerificationStatus string       `json:"verification_status"`
+	VerificationNote   string       `json:"verification_note"`
+	CreatedAt          time.Time    `json:"created_at"`
+	UpdatedAt          time.Time    `json:"updated_at"`
+	VerifiedBy         *uint        `json:"verified_by"`
+	VerifiedAt         *time.Time   `json:"verified_at"`
+	Capabilities       []Capability `gorm:"foreignKey:WorkshopID;constraint:OnDelete:CASCADE;" json:"capabilities,omitempty"`
 }
 
 // WorkshopPhoto is a 1.2 photograph of previous work.
@@ -171,20 +172,25 @@ const (
 // RFQInvitation records a 2.3 invitation of a workshop to an RFQ.
 type RFQInvitation struct {
 	ID         uint             `gorm:"primaryKey" json:"id"`
-	RFQID      uint             `gorm:"index" json:"rfq_id"`
-	WorkshopID uint             `gorm:"index" json:"workshop_id"`
-	Status     InvitationStatus `json:"status"`
+	RFQID      uint             `gorm:"not null;uniqueIndex:idx_rfq_invitations_rfq_workshop,priority:1;index:idx_rfq_invitations_rfq_status,priority:1" json:"rfq_id"`
+	WorkshopID uint             `gorm:"not null;uniqueIndex:idx_rfq_invitations_rfq_workshop,priority:2;index:idx_rfq_invitations_workshop_status,priority:1" json:"workshop_id"`
+	Status     InvitationStatus `gorm:"not null;default:pending;check:chk_rfq_invitation_status,status IN ('pending','accepted','declined');index:idx_rfq_invitations_rfq_status,priority:2;index:idx_rfq_invitations_workshop_status,priority:2" json:"status"`
 	CreatedAt  time.Time        `json:"created_at"`
 	UpdatedAt  time.Time        `json:"updated_at"`
+	RFQ        RFQ              `gorm:"foreignKey:RFQID;constraint:OnDelete:RESTRICT;" json:"-"`
+	Workshop   Workshop         `gorm:"foreignKey:WorkshopID;constraint:OnDelete:RESTRICT;" json:"-"`
 }
 
 // Clarification is one 2.4 message in an RFQ clarification thread.
 type Clarification struct {
-	ID        uint      `gorm:"primaryKey" json:"id"`
-	RFQID     uint      `gorm:"index" json:"rfq_id"`
-	SenderID  uint      `json:"sender_id"`
-	Message   string    `json:"message"`
-	CreatedAt time.Time `json:"created_at"`
+	ID           uint          `gorm:"primaryKey" json:"id"`
+	RFQID        uint          `gorm:"index:idx_clarifications_rfq_invitation,priority:1" json:"rfq_id"`
+	InvitationID *uint         `gorm:"index:idx_clarifications_rfq_invitation,priority:2;index:idx_clarifications_invitation_order,priority:1" json:"invitation_id,omitempty"`
+	SenderID     uint          `json:"sender_id"`
+	Message      string        `gorm:"type:text;not null" json:"message"`
+	CreatedAt    time.Time     `gorm:"index:idx_clarifications_invitation_order,priority:2" json:"created_at"`
+	Sender       User          `gorm:"foreignKey:SenderID;constraint:OnDelete:RESTRICT;" json:"-"`
+	Invitation   RFQInvitation `gorm:"foreignKey:InvitationID;constraint:OnDelete:RESTRICT;" json:"-"`
 }
 
 // Quotation is a 3.1 manufacturer quotation against an open RFQ.

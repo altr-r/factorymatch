@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"factorymatch/internal/models"
+	"factorymatch/internal/testsupport"
 
-	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
@@ -22,9 +22,9 @@ func openTestDB(t *testing.T) *gorm.DB {
 		t.Skip("TEST_DATABASE_URL is not configured")
 	}
 
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	db, err := testsupport.Open(dsn)
 	if err != nil {
-		t.Fatalf("could not connect to test database: %v", err)
+		t.Fatalf("could not open test database: %v", err)
 	}
 
 	sqlDB, err := db.DB()
@@ -84,9 +84,24 @@ func TestSearchWorkshops(t *testing.T) {
 	district := "FAC3 District " + suffix
 	keyword := "FAC3 Keyword " + suffix
 
+	owner := models.User{
+		Name: "FAC3 Owner " + suffix, Email: "fac3-owner-" + suffix + "@example.test",
+		Role: models.RoleManufacturer, Status: models.StatusActive,
+	}
+	suspendedOwner := models.User{
+		Name: "FAC3 Suspended Owner " + suffix, Email: "fac3-suspended-" + suffix + "@example.test",
+		Role: models.RoleManufacturer, Status: models.StatusSuspended,
+	}
+	for _, user := range []*models.User{&owner, &suspendedOwner} {
+		if err := tx.Create(user).Error; err != nil {
+			t.Fatalf("could not create workshop owner: %v", err)
+		}
+	}
+
 	// Create four workshops.
 	workshops := []models.Workshop{
 		{
+			UserID:             owner.ID,
 			Name:               "FAC3 Workshop A " + suffix,
 			Address:            district + " Road",
 			OperatingLocations: "Other Location",
@@ -115,6 +130,15 @@ func TestSearchWorkshops(t *testing.T) {
 			Address:            "Unrelated Address",
 			OperatingLocations: "Unrelated Location",
 			Description:        "Unrelated description",
+			Verified:           true,
+			VerificationStatus: "approved",
+		},
+		{
+			UserID:             suspendedOwner.ID,
+			Name:               "FAC3 Suspended Workshop " + suffix,
+			Address:            district,
+			OperatingLocations: district,
+			Description:        keyword,
 			Verified:           true,
 			VerificationStatus: "approved",
 		},
@@ -167,6 +191,12 @@ func TestSearchWorkshops(t *testing.T) {
 			Material:    otherMaterial,
 			MachineType: "Decoy Machine",
 		},
+		{
+			WorkshopID:  workshops[4].ID,
+			Process:     process,
+			Material:    material,
+			MachineType: "Suspended Machine",
+		},
 	}
 
 	for i := range capabilities {
@@ -196,6 +226,9 @@ func TestSearchWorkshops(t *testing.T) {
 
 		if hasWorkshop(results, workshops[2].ID) {
 			t.Error("pending workshop appeared in search results")
+		}
+		if hasWorkshop(results, workshops[4].ID) {
+			t.Error("suspended owner's workshop appeared in search results")
 		}
 	})
 
@@ -333,4 +366,10 @@ func TestSearchWorkshops(t *testing.T) {
 			t.Errorf("expected 0 results, got %d", len(results))
 		}
 	})
+}
+
+func TestEscapeLike(t *testing.T) {
+	if got, want := escapeLike(`100%_\`), `100\%\_\\`; got != want {
+		t.Fatalf("escapeLike() = %q, want %q", got, want)
+	}
 }

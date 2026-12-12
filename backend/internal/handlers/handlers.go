@@ -78,6 +78,10 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 	mux.Handle("GET /api/workshops/{id}", chain(h.getWorkshop, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed()))
 	mux.Handle("PUT /api/workshops/{id}", chain(h.updateWorkshop, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 	mux.Handle("GET /api/workshops/{id}/public", chain(h.getPublicWorkshop, middleware.Logger, middleware.CORS(cfg.FrontendOrigin)))
+	mux.Handle("GET /api/workshops/{id}/capabilities", chain(h.listCapabilities, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+	mux.Handle("POST /api/workshops/{id}/capabilities", chain(h.createCapability, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+	mux.Handle("PUT /api/workshops/{id}/capabilities/{capabilityId}", chain(h.updateCapability, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+	mux.Handle("DELETE /api/workshops/{id}/capabilities/{capabilityId}", chain(h.deleteCapability, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 	mux.Handle("POST /api/workshops/{id}/photos", chain(h.uploadWorkshopPhoto, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 	mux.Handle("GET /api/workshops/{id}/photos", chain(h.listWorkshopPhotos, middleware.Logger, middleware.CORS(cfg.FrontendOrigin)))
 	mux.Handle("DELETE /api/workshops/{id}/photos/{photoId}", chain(h.deleteWorkshopPhoto, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
@@ -161,6 +165,19 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 		middleware.CORS(cfg.FrontendOrigin),
 		authed(),
 	))
+
+	// 2.3 Capability-based supplier matching and invitations.
+	mux.Handle("GET /api/buyer/rfqs/{id}/matches", chain(h.matchWorkshopsForRFQ, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	mux.Handle("GET /api/buyer/rfqs/{id}/invitations", chain(h.listBuyerRFQInvitations, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	mux.Handle("POST /api/buyer/rfqs/{id}/invitations", chain(h.createRFQInvitations, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	mux.Handle("GET /api/manufacturer/invitations", chain(h.listManufacturerInvitations, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+	mux.Handle("PATCH /api/manufacturer/invitations/{id}", chain(h.respondToInvitation, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+
+	// 2.4 RFQ clarification conversations, scoped to invitations.
+	mux.Handle("GET /api/buyer/rfqs/{id}/clarifications", chain(h.listBuyerClarificationThreads, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	mux.Handle("POST /api/buyer/rfqs/{id}/invitations/{invitationID}/clarifications", chain(h.createBuyerClarification, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	mux.Handle("GET /api/manufacturer/invitations/{invitationID}/clarifications", chain(h.getManufacturerClarificationThread, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+	mux.Handle("POST /api/manufacturer/invitations/{invitationID}/clarifications", chain(h.createManufacturerClarification, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 
 	// 1.5 Workshop Shortlisting (buyer only).
 	mux.Handle("GET /api/buyer/shortlist", chain(h.listShortlist, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
