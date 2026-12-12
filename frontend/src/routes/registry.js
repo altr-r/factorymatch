@@ -42,7 +42,7 @@ export const routeRegistry = [
     icon: Search, feature: '1.4', status: 'partial', nav: true, shell: 'app',
     owner: 'Abdullah Al Noman',
     description: 'Find verified workshops by process, material, district, and keyword.',
-    nextStep: 'Connect filters to GET /api/workshops. Capability filters stay limited until 1.3 exists.',
+    nextStep: 'Connect filters to GET /api/workshops and display matching capabilities.',
   },
   {
     id: 'workshop-profile', path: '/workshops/:id', label: 'Workshop profile', group: 'Discover', roles: [],
@@ -123,10 +123,10 @@ export const routeRegistry = [
   },
   {
     id: 'capabilities', path: '/capabilities', label: 'Capabilities', group: 'Manufacturer', roles: ['manufacturer'],
-    icon: Settings2, feature: '1.3', status: 'planned', nav: true, shell: 'app',
+    icon: Settings2, feature: '1.3', status: 'ready', nav: true, shell: 'app',
     owner: 'Ziaur Rahman Zia',
     description: 'List supported processes, materials, machines, dimensions, minimum quantities, and lead times.',
-    nextStep: 'Implement capability create, update, and list endpoints on the backend.',
+    nextStep: 'Keep capability records current so buyers can find suitable manufacturing partners.',
   },
   {
     id: 'production', path: '/production', label: 'Production', group: 'Manufacturer', roles: ['manufacturer'],

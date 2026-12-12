@@ -34,7 +34,11 @@ func (h *Handler) loadWorkshop(w http.ResponseWriter, r *http.Request) (models.W
 	}
 	var ws models.Workshop
 	if err := h.DB.First(&ws, id).Error; err != nil {
-		writeError(w, http.StatusNotFound, "workshop not found")
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			writeError(w, http.StatusNotFound, "workshop not found")
+		} else {
+			writeError(w, http.StatusInternalServerError, "could not load workshop")
+		}
 		return models.Workshop{}, false
 	}
 	return ws, true
