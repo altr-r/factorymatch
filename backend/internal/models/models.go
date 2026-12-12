@@ -138,15 +138,25 @@ type RFQ struct {
 	UpdatedAt           time.Time `json:"updated_at"`
 }
 
-// RFQDrawing is a 2.2 technical drawing / spec file attached to an RFQ,
-// kept with numbered revisions.
+// RFQDrawing is one revision of a named 2.2 technical drawing or
+// specification file attached to an RFQ. Uploading the same DrawingKey again
+// creates the next revision; previous rows and Cloudinary assets are retained.
 type RFQDrawing struct {
-	ID        uint      `gorm:"primaryKey" json:"id"`
-	RFQID     uint      `gorm:"index" json:"rfq_id"`
-	FileURL   string    `json:"file_url"`
-	Revision  int       `json:"revision"`
-	Note      string    `json:"note"`
-	CreatedAt time.Time `json:"created_at"`
+	ID                 uint      `gorm:"primaryKey" json:"id"`
+	RFQID              uint      `gorm:"index;uniqueIndex:idx_rfq_drawing_revision" json:"rfq_id"`
+	DrawingKey         string    `gorm:"size:80;uniqueIndex:idx_rfq_drawing_revision" json:"drawing_key"`
+	Name               string    `gorm:"size:120" json:"name"`
+	Revision           int       `gorm:"uniqueIndex:idx_rfq_drawing_revision" json:"revision"`
+	Note               string    `gorm:"size:1000" json:"note"`
+	OriginalFilename   string    `gorm:"size:255" json:"original_filename"`
+	ContentType        string    `gorm:"size:100" json:"content_type"`
+	SizeBytes          int64     `json:"size_bytes"`
+	UploadedByID       uint      `gorm:"index" json:"uploaded_by_id"`
+	CloudinaryPublicID string    `gorm:"size:512" json:"-"`
+	ResourceType       string    `gorm:"size:20" json:"resource_type"`
+	DeliveryType       string    `gorm:"size:20" json:"delivery_type"`
+	Format             string    `gorm:"size:10" json:"format"`
+	CreatedAt          time.Time `json:"created_at"`
 }
 
 // InvitationStatus is the 2.3 state of an RFQ invitation.

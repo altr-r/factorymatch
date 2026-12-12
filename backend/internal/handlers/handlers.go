@@ -6,6 +6,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"factorymatch/internal/cloudinary"
 	"factorymatch/internal/config"
 	"factorymatch/internal/middleware"
 	"factorymatch/internal/models"
@@ -13,13 +14,21 @@ import (
 
 // Handler carries the shared dependencies for all endpoints.
 type Handler struct {
-	DB        *gorm.DB // nil when DATABASE_URL is not set
-	JWTSecret string
+	DB             *gorm.DB // nil when DATABASE_URL is not set
+	JWTSecret      string
+	drawingStorage drawingStorage
 }
 
 // RegisterRoutes mounts every route on mux.
 func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 	h := &Handler{DB: db, JWTSecret: cfg.JWTSecret}
+	if storage, err := cloudinary.New(cloudinary.Config{
+		CloudName: cfg.CloudinaryCloudName,
+		APIKey:    cfg.CloudinaryAPIKey,
+		APISecret: cfg.CloudinaryAPISecret,
+	}); err == nil {
+		h.drawingStorage = storage
+	}
 
 	// Middleware helpers.
 	authed := func(roles ...models.Role) func(http.Handler) http.Handler {
@@ -131,6 +140,26 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 		middleware.Logger,
 		middleware.CORS(cfg.FrontendOrigin),
 		authed(models.RoleBuyer),
+	))
+
+	// 2.2 Technical Drawing Upload and Version History (FAC-36).
+	mux.Handle("POST /api/buyer/rfqs/{id}/drawings", chain(
+		h.uploadRFQDrawing,
+		middleware.Logger,
+		middleware.CORS(cfg.FrontendOrigin),
+		authed(models.RoleBuyer),
+	))
+	mux.Handle("GET /api/rfqs/{id}/drawings", chain(
+		h.listRFQDrawings,
+		middleware.Logger,
+		middleware.CORS(cfg.FrontendOrigin),
+		authed(),
+	))
+	mux.Handle("GET /api/rfqs/{id}/drawings/{drawingId}/download-url", chain(
+		h.downloadRFQDrawingURL,
+		middleware.Logger,
+		middleware.CORS(cfg.FrontendOrigin),
+		authed(),
 	))
 
 	// 1.5 Workshop Shortlisting (buyer only).
