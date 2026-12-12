@@ -20,12 +20,12 @@ inspection, and delivery.
 
 ## Current status
 
-The backend is partially implemented (31 routes mounted, including
+The backend is partially implemented (36 routes mounted, including
 `/healthz` and static uploads). The frontend structure is in place: Tailwind
-v4, React Router, and TanStack Query are wired, with 18 page shells,
-role-based protected routes, and layout components. Pages are shells for now —
-the API client (`frontend/src/services/api.js`) is a TODO map of the backend
-endpoints, not yet implemented.
+v4, React Router, and TanStack Query are wired, with a route registry,
+role-based protected routes, and shared layout components. Capability
+catalogue and RFQ invitation workflows are connected to their APIs; most
+other feature routes remain page shells.
 
 | Feature | Status |
 | ------- | ------ |
@@ -36,11 +36,11 @@ endpoints, not yet implemented.
 | 1.3 Capability catalogue | Partial (catalogue API and page; app sign-in UI remains unwired) |
 | 1.4 Workshop search | Done |
 | 1.5 Workshop shortlisting | Done |
-| Module 2 (2.1–2.5 RFQ creation, drawings, matching, clarifications, status) | Not started |
+| Module 2 (2.1–2.5 RFQ creation, drawings, matching, clarifications, status) | Partial (2.1, 2.3, and 2.5 backend workflows) |
 | 3.3 Quotation comparison | Done |
 | 3.1, 3.2, 3.4, 3.5 (quotation submission/revision, award, order generation) | Not started |
 | Module 4 (4.1–4.5 samples, milestones, inspections, delivery, dashboard) | Not started |
-| Frontend pages | Structure wired (18 page shells, role routes); API client not yet implemented |
+| Frontend pages | Capability catalogue and RFQ invitations connected; remaining routes mostly shells |
 
 Note: buyer RFQ/order history and quotation comparison return real data only
 once Module 2/3 endpoints exist to create RFQs, quotations, and orders; until

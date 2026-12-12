@@ -137,6 +137,13 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 		authed(models.RoleBuyer),
 	))
 
+	// 2.3 Capability-based supplier matching and invitations.
+	mux.Handle("GET /api/buyer/rfqs/{id}/matches", chain(h.matchWorkshopsForRFQ, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	mux.Handle("GET /api/buyer/rfqs/{id}/invitations", chain(h.listBuyerRFQInvitations, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	mux.Handle("POST /api/buyer/rfqs/{id}/invitations", chain(h.createRFQInvitations, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	mux.Handle("GET /api/manufacturer/invitations", chain(h.listManufacturerInvitations, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+	mux.Handle("PATCH /api/manufacturer/invitations/{id}", chain(h.respondToInvitation, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+
 	// 1.5 Workshop Shortlisting (buyer only).
 	mux.Handle("GET /api/buyer/shortlist", chain(h.listShortlist, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
 	mux.Handle("POST /api/buyer/shortlist", chain(h.addShortlist, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))

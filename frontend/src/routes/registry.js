@@ -8,6 +8,7 @@ import {
   Gauge,
   Heart,
   LayoutDashboard,
+  MailOpen,
   PackageCheck,
   Scale,
   Search,
@@ -81,10 +82,10 @@ export const routeRegistry = [
   },
   {
     id: 'rfq-detail', path: '/rfqs/:id', label: 'RFQ detail', group: 'Buyer', roles: ['buyer', 'manufacturer'],
-    icon: ClipboardList, feature: 'Module 2', status: 'planned', nav: false, shell: 'app',
+    icon: ClipboardList, feature: 'Module 2', status: 'partial', nav: false, shell: 'app',
     owner: 'Unassigned',
-    description: 'Review drawings, invitations, clarifications, and the current RFQ status in one place.',
-    nextStep: 'Implement 2.2 drawings, 2.3 invitations, 2.4 clarifications, and 2.5 status endpoints.',
+    description: 'Review capability matches, workshop invitations, and the current RFQ status.',
+    nextStep: 'Add technical drawings and clarification threads; 2.3 invitations and 2.5 status are connected.',
   },
   {
     id: 'quotations', path: '/quotations', label: 'Quotations', group: 'Buyer', roles: ['buyer'],
@@ -120,6 +121,13 @@ export const routeRegistry = [
     owner: 'Arafat Rahman Siam',
     description: 'Edit your workshop profile, upload previous-work photos, and check verification.',
     nextStep: 'Connect workshop profile and photo endpoints.',
+  },
+  {
+    id: 'manufacturer-invitations', path: '/manufacturer/invitations', label: 'RFQ invitations', group: 'Manufacturer', roles: ['manufacturer'],
+    icon: MailOpen, feature: '2.3', status: 'ready', nav: true, shell: 'app',
+    owner: 'Unassigned',
+    description: 'Review RFQs sent to your workshops and accept or decline pending invitations.',
+    nextStep: 'Respond while the RFQ is open and its quotation deadline has not passed.',
   },
   {
     id: 'capabilities', path: '/capabilities', label: 'Capabilities', group: 'Manufacturer', roles: ['manufacturer'],

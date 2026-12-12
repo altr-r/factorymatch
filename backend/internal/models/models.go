@@ -162,11 +162,13 @@ const (
 // RFQInvitation records a 2.3 invitation of a workshop to an RFQ.
 type RFQInvitation struct {
 	ID         uint             `gorm:"primaryKey" json:"id"`
-	RFQID      uint             `gorm:"index" json:"rfq_id"`
-	WorkshopID uint             `gorm:"index" json:"workshop_id"`
-	Status     InvitationStatus `json:"status"`
+	RFQID      uint             `gorm:"not null;uniqueIndex:idx_rfq_invitations_rfq_workshop,priority:1;index:idx_rfq_invitations_rfq_status,priority:1" json:"rfq_id"`
+	WorkshopID uint             `gorm:"not null;uniqueIndex:idx_rfq_invitations_rfq_workshop,priority:2;index:idx_rfq_invitations_workshop_status,priority:1" json:"workshop_id"`
+	Status     InvitationStatus `gorm:"not null;default:pending;check:chk_rfq_invitation_status,status IN ('pending','accepted','declined');index:idx_rfq_invitations_rfq_status,priority:2;index:idx_rfq_invitations_workshop_status,priority:2" json:"status"`
 	CreatedAt  time.Time        `json:"created_at"`
 	UpdatedAt  time.Time        `json:"updated_at"`
+	RFQ        RFQ              `gorm:"foreignKey:RFQID;constraint:OnDelete:RESTRICT;" json:"-"`
+	Workshop   Workshop         `gorm:"foreignKey:WorkshopID;constraint:OnDelete:RESTRICT;" json:"-"`
 }
 
 // Clarification is one 2.4 message in an RFQ clarification thread.

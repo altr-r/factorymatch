@@ -49,3 +49,34 @@ export function deleteCapability(workshopId, capabilityId) {
     method: 'DELETE',
   })
 }
+
+export function getCurrentUser() {
+  return request('/api/auth/me')
+}
+
+export function getRFQMatches(rfqId, district = '') {
+  const query = district ? `?district=${encodeURIComponent(district)}` : ''
+  return request(`/api/buyer/rfqs/${rfqId}/matches${query}`)
+}
+
+export function getBuyerRFQInvitations(rfqId) {
+  return request(`/api/buyer/rfqs/${rfqId}/invitations`)
+}
+
+export function createRFQInvitations(rfqId, workshopIds, district = '') {
+  return request(`/api/buyer/rfqs/${rfqId}/invitations`, {
+    method: 'POST',
+    body: { workshop_ids: workshopIds, district },
+  })
+}
+
+export function listManufacturerInvitations() {
+  return request('/api/manufacturer/invitations')
+}
+
+export function respondToRFQInvitation(invitationId, status) {
+  return request(`/api/manufacturer/invitations/${invitationId}`, {
+    method: 'PATCH',
+    body: { status },
+  })
+}
