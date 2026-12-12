@@ -11,6 +11,9 @@ import (
 
 func main() {
 	cfg := config.Load()
+	if err := cfg.ValidateEmail(); err != nil {
+		log.Fatal(err)
+	}
 
 	database, err := db.Open(cfg.DatabaseURL)
 	if err != nil {

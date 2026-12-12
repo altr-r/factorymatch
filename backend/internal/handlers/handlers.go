@@ -9,18 +9,28 @@ import (
 	"factorymatch/internal/config"
 	"factorymatch/internal/middleware"
 	"factorymatch/internal/models"
+	"factorymatch/internal/services"
 )
 
 // Handler carries the shared dependencies for all endpoints.
 type Handler struct {
-	DB        *gorm.DB // nil when DATABASE_URL is not set
-	JWTSecret string
+	DB          *gorm.DB // nil when DATABASE_URL is not set
+	JWTSecret   string
+	AwardMailer services.AwardMailer
 }
 
 // RegisterRoutes mounts every route on mux.
 func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 	h := &Handler{DB: db, JWTSecret: cfg.JWTSecret}
+	if cfg.ResendAPIKey != "" && cfg.ResendFromEmail != "" {
+		h.AwardMailer = services.NewResendMailer(cfg.ResendAPIKey, cfg.ResendFromEmail, cfg.ResendTestTo)
+	}
 
+	h.registerRoutes(mux, cfg)
+}
+
+func (h *Handler) registerRoutes(mux *http.ServeMux, cfg config.Config) {
+	db := h.DB
 	// Middleware helpers.
 	authed := func(roles ...models.Role) func(http.Handler) http.Handler {
 		auth := middleware.Auth(db, cfg.JWTSecret)
@@ -151,6 +161,9 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 
 	// 3.3 Side-by-Side Quotation Comparison (buyer owning the RFQ only).
 	mux.Handle("GET /api/rfqs/{id}/quotations/compare", chain(h.compareQuotations, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	// 3.4 Supplier Selection and Award Confirmation.
+	mux.Handle("POST /api/rfqs/{id}/award", chain(h.createSupplierAward, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	mux.Handle("GET /api/rfqs/{id}/award", chain(h.getSupplierAward, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
 }
 
 func (h *Handler) health(w http.ResponseWriter, r *http.Request) {
