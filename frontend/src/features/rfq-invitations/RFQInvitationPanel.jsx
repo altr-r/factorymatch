@@ -38,7 +38,14 @@ export default function RFQInvitationPanel({ rfqId }) {
       await queryClient.invalidateQueries({ queryKey: ['buyer-rfq-invitations', rfqId] })
       await queryClient.invalidateQueries({ queryKey: ['rfq-matches', rfqId] })
     },
-    onError: (error) => setMutationError(error.message),
+    onError: async (error) => {
+      setMutationError(error.message)
+      await queryClient.invalidateQueries({ queryKey: ['buyer-rfq-invitations', rfqId] })
+      await queryClient.invalidateQueries({ queryKey: ['rfq-matches', rfqId] })
+      const freshInvitations = queryClient.getQueryData(['buyer-rfq-invitations', rfqId]) || []
+      const freshInvitedIds = new Set(freshInvitations.map((invitation) => invitation.workshop_id))
+      setSelectedIds((current) => current.filter((id) => !freshInvitedIds.has(id)))
+    },
   })
 
   if (identityQuery.isPending) {
@@ -103,7 +110,7 @@ export default function RFQInvitationPanel({ rfqId }) {
                       className="mt-1 h-4 w-4 accent-brand"
                       type="checkbox"
                       checked={checked}
-                      disabled={invited || !matchesQuery.data.can_invite}
+                      disabled={invited || !matchesQuery.data.can_invite || !invitationsQuery.isSuccess}
                       onChange={() => toggleWorkshop(workshop.id)}
                     />
                     <span className="min-w-0 flex-1">
@@ -138,7 +145,7 @@ export default function RFQInvitationPanel({ rfqId }) {
           <button
             className="btn btn-primary mt-4"
             type="button"
-            disabled={!matchesQuery.data.can_invite || selectedIds.length === 0 || invitationMutation.isPending}
+            disabled={!matchesQuery.data.can_invite || !invitationsQuery.isSuccess || selectedIds.length === 0 || invitationMutation.isPending}
             onClick={() => invitationMutation.mutate()}
           >
             {invitationMutation.isPending ? 'Sending invitations…' : `Invite selected workshops (${selectedIds.length})`}
@@ -150,7 +157,7 @@ export default function RFQInvitationPanel({ rfqId }) {
       <div className="mt-8 border-t border-line pt-6">
         <h3 className="text-lg font-semibold text-navy">Invitation status</h3>
         {invitationsQuery.isPending && <p className="mt-3 text-sm text-muted" role="status">Loading invitation statuses…</p>}
-        {invitationsQuery.isError && <p className="mt-3 text-sm text-red-800" role="alert">{invitationsQuery.error.message}</p>}
+        {invitationsQuery.isError && <p className="mt-3 text-sm text-red-800" role="alert">{invitationsQuery.error.message} Selection is disabled until invitation status loads successfully.</p>}
         {invitationsQuery.data?.length === 0 && <p className="mt-3 text-sm text-muted">No workshops have been invited to this RFQ.</p>}
         {invitationsQuery.data?.length > 0 && (
           <ul className="mt-3 divide-y divide-line">

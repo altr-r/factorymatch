@@ -37,7 +37,10 @@ func SearchWorkshops(
 	material := strings.ToLower(strings.TrimSpace(filters.Material))
 
 	query := db.Model(&models.Workshop{}).
-		Where("workshops.verified = ?", true)
+		Joins("JOIN users ON users.id = workshops.user_id").
+		Where("workshops.verified = ?", true).
+		Where("workshops.verification_status = ?", "approved").
+		Where("users.status = ?", models.StatusActive)
 
 	// Filter by manufacturing process (exact, case-insensitive).
 	if process != "" || material != "" {
@@ -67,34 +70,34 @@ func SearchWorkshops(
 
 	// Filter by district using existing location fields.
 	if district := strings.TrimSpace(filters.District); district != "" {
-		pattern := "%" + strings.ToLower(district) + "%"
+		pattern := "%" + escapeLike(strings.ToLower(district)) + "%"
 
 		query = query.Where(`
 			(
-				LOWER(workshops.address) LIKE ?
-				OR LOWER(workshops.operating_locations) LIKE ?
+				LOWER(workshops.address) LIKE ? ESCAPE '\'
+				OR LOWER(workshops.operating_locations) LIKE ? ESCAPE '\'
 			)
 		`, pattern, pattern)
 	}
 
 	// Search workshop profiles and manufacturing capabilities.
 	if keyword := strings.TrimSpace(filters.Keyword); keyword != "" {
-		pattern := "%" + strings.ToLower(keyword) + "%"
+		pattern := "%" + escapeLike(strings.ToLower(keyword)) + "%"
 
 		query = query.Where(`
 			(
-				LOWER(workshops.name) LIKE ?
-				OR LOWER(workshops.description) LIKE ?
-				OR LOWER(workshops.address) LIKE ?
-				OR LOWER(workshops.operating_locations) LIKE ?
+				LOWER(workshops.name) LIKE ? ESCAPE '\'
+				OR LOWER(workshops.description) LIKE ? ESCAPE '\'
+				OR LOWER(workshops.address) LIKE ? ESCAPE '\'
+				OR LOWER(workshops.operating_locations) LIKE ? ESCAPE '\'
 				OR EXISTS (
 					SELECT 1
 					FROM capabilities
 					WHERE capabilities.workshop_id = workshops.id
 					AND (
-						LOWER(capabilities.process) LIKE ?
-						OR LOWER(capabilities.material) LIKE ?
-						OR LOWER(capabilities.machine_type) LIKE ?
+						LOWER(capabilities.process) LIKE ? ESCAPE '\'
+						OR LOWER(capabilities.material) LIKE ? ESCAPE '\'
+						OR LOWER(capabilities.machine_type) LIKE ? ESCAPE '\'
 					)
 				)
 			)
@@ -174,4 +177,9 @@ func SearchWorkshops(
 	}
 
 	return results, nil
+}
+
+func escapeLike(value string) string {
+	replacer := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return replacer.Replace(value)
 }

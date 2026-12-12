@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -51,18 +52,22 @@ func TestRFQInvitationMatchingAndWorkflow(t *testing.T) {
 	otherBuyer := models.User{Name: "Other Buyer", Email: "invite-other-buyer-test@example.test", Role: models.RoleBuyer, Status: models.StatusActive}
 	manufacturerA := models.User{Name: "Manufacturer A", Email: "invite-manufacturer-a-test@example.test", Role: models.RoleManufacturer, Status: models.StatusActive}
 	manufacturerB := models.User{Name: "Manufacturer B", Email: "invite-manufacturer-b-test@example.test", Role: models.RoleManufacturer, Status: models.StatusActive}
-	for _, user := range []*models.User{&buyer, &otherBuyer, &manufacturerA, &manufacturerB} {
+	manufacturerC := models.User{Name: "Manufacturer C", Email: "invite-manufacturer-c-test@example.test", Role: models.RoleManufacturer, Status: models.StatusActive}
+	suspendedManufacturer := models.User{Name: "Suspended Manufacturer", Email: "invite-suspended-test@example.test", Role: models.RoleManufacturer, Status: models.StatusSuspended}
+	for _, user := range []*models.User{&buyer, &otherBuyer, &manufacturerA, &manufacturerB, &manufacturerC, &suspendedManufacturer} {
 		if err := tx.Create(user).Error; err != nil {
 			t.Fatalf("could not create test user: %v", err)
 		}
 	}
 
 	workshops := []models.Workshop{
-		{UserID: manufacturerA.ID, Name: "Dhaka CNC", Address: "Dhaka", OperatingLocations: "Dhaka, Gazipur", Verified: true, VerificationStatus: "approved"},
+		{UserID: manufacturerA.ID, Name: "Dhaka CNC", Address: "Dhaka", OperatingLocations: "Dhaka, Gazipur", Verified: true, VerificationStatus: "approved", VerificationNote: "internal admin note"},
 		{UserID: manufacturerB.ID, Name: "Chattogram CNC", Address: "Chattogram", OperatingLocations: "Chattogram", Verified: true, VerificationStatus: "approved"},
 		{UserID: manufacturerB.ID, Name: "Pending CNC", Address: "Dhaka", OperatingLocations: "Dhaka", Verified: false, VerificationStatus: "pending"},
 		{UserID: manufacturerA.ID, Name: "Split Capability", Address: "Dhaka", OperatingLocations: "Dhaka", Verified: true, VerificationStatus: "approved"},
 		{UserID: manufacturerA.ID, Name: "Wrong Material", Address: "Dhaka", OperatingLocations: "Dhaka", Verified: true, VerificationStatus: "approved"},
+		{UserID: manufacturerC.ID, Name: "Approval Loss CNC", Address: "Dhaka", OperatingLocations: "Dhaka", Verified: true, VerificationStatus: "approved"},
+		{UserID: suspendedManufacturer.ID, Name: "Suspended CNC", Address: "Dhaka", OperatingLocations: "Dhaka", Verified: true, VerificationStatus: "approved"},
 	}
 	for i := range workshops {
 		if err := tx.Create(&workshops[i]).Error; err != nil {
@@ -77,6 +82,8 @@ func TestRFQInvitationMatchingAndWorkflow(t *testing.T) {
 		{WorkshopID: workshops[3].ID, Process: "CNC machining", Material: "Steel", MachineType: "Mill"},
 		{WorkshopID: workshops[3].ID, Process: "Laser cutting", Material: "Aluminium", MachineType: "Laser"},
 		{WorkshopID: workshops[4].ID, Process: "CNC machining", Material: "Steel", MachineType: "Mill"},
+		{WorkshopID: workshops[5].ID, Process: "CNC machining", Material: "Aluminium", MachineType: "Mill"},
+		{WorkshopID: workshops[6].ID, Process: "CNC machining", Material: "Aluminium", MachineType: "Mill"},
 	}
 	for i := range capabilities {
 		if err := tx.Create(&capabilities[i]).Error; err != nil {
@@ -87,7 +94,7 @@ func TestRFQInvitationMatchingAndWorkflow(t *testing.T) {
 	rfq := models.RFQ{
 		BuyerID: buyer.ID, Title: "CNC aluminium brackets",
 		Process: "CNC machining", Material: "Aluminium", Quantity: 50,
-		Dimensions: "10 x 10 x 5 cm", DeliveryLocation: "Dhaka",
+		Dimensions: "10 x 10 x 5 cm", Tolerances: "+/- 0.1 mm", SpecialInstructions: "Deburr edges", DeliveryLocation: "Dhaka",
 		Deadline: time.Now().Add(24 * time.Hour), Status: models.RFQOpen,
 	}
 	if err := tx.Create(&rfq).Error; err != nil {
@@ -107,6 +114,7 @@ func TestRFQInvitationMatchingAndWorkflow(t *testing.T) {
 	otherBuyerToken := tokenFor(otherBuyer)
 	manufacturerAToken := tokenFor(manufacturerA)
 	manufacturerBToken := tokenFor(manufacturerB)
+	manufacturerCToken := tokenFor(manufacturerC)
 
 	mux := http.NewServeMux()
 	RegisterRoutes(mux, tx, config.Config{JWTSecret: secret, FrontendOrigin: "http://localhost:5173"})
@@ -144,8 +152,13 @@ func TestRFQInvitationMatchingAndWorkflow(t *testing.T) {
 	if err := json.Unmarshal(dhakaResponse.Body.Bytes(), &dhakaMatches); err != nil {
 		t.Fatalf("could not decode Dhaka matches: %v", err)
 	}
-	if len(dhakaMatches.Workshops) != 1 || dhakaMatches.Workshops[0].ID != workshops[0].ID {
+	if len(dhakaMatches.Workshops) != 2 {
 		t.Fatalf("Dhaka matching included unsuitable workshops: %+v", dhakaMatches.Workshops)
+	}
+	for _, forbidden := range []string{"verification_note", "verified_by", "verified_at", "user_id", "contact_details", "internal admin note"} {
+		if strings.Contains(dhakaResponse.Body.String(), forbidden) {
+			t.Fatalf("match response exposed %q: %s", forbidden, dhakaResponse.Body.String())
+		}
 	}
 	if !dhakaMatches.CanInvite {
 		t.Fatal("open RFQ before its deadline was not marked inviteable")
@@ -156,8 +169,8 @@ func TestRFQInvitationMatchingAndWorkflow(t *testing.T) {
 	if allResponse.Code != http.StatusOK || json.Unmarshal(allResponse.Body.Bytes(), &allMatches) != nil {
 		t.Fatalf("all matches failed: %d %s", allResponse.Code, allResponse.Body.String())
 	}
-	if len(allMatches.Workshops) != 2 {
-		t.Fatalf("expected the two approved workshops matching the same process/material, got %d", len(allMatches.Workshops))
+	if len(allMatches.Workshops) != 3 {
+		t.Fatalf("expected the three approved active-owner workshops matching the same process/material, got %d", len(allMatches.Workshops))
 	}
 
 	invitationsPath := rfqPath + "/invitations"
@@ -170,7 +183,12 @@ func TestRFQInvitationMatchingAndWorkflow(t *testing.T) {
 		t.Fatalf("split process/material invite status = %d, want 400", got)
 	}
 
-	createRequest := invitationCreateRequest{WorkshopIDs: []uint{workshops[0].ID, workshops[1].ID}}
+	invalidInvites.WorkshopIDs = []uint{workshops[6].ID}
+	if got := request(http.MethodPost, invitationsPath, buyerToken, invalidInvites).Code; got != http.StatusBadRequest {
+		t.Fatalf("suspended owner invite status = %d, want 400", got)
+	}
+
+	createRequest := invitationCreateRequest{WorkshopIDs: []uint{workshops[0].ID, workshops[1].ID, workshops[5].ID}}
 	createdResponse := request(http.MethodPost, invitationsPath, buyerToken, createRequest)
 	if createdResponse.Code != http.StatusCreated {
 		t.Fatalf("create invitations status = %d, body %s", createdResponse.Code, createdResponse.Body.String())
@@ -179,8 +197,8 @@ func TestRFQInvitationMatchingAndWorkflow(t *testing.T) {
 	if err := json.Unmarshal(createdResponse.Body.Bytes(), &created); err != nil {
 		t.Fatalf("could not decode created invitations: %v", err)
 	}
-	if len(created) != 2 {
-		t.Fatalf("created %d invitations, want 2", len(created))
+	if len(created) != 3 {
+		t.Fatalf("created %d invitations, want 3", len(created))
 	}
 	invitationIDs := make(map[uint]uint, len(created))
 	for _, invitation := range created {
@@ -211,7 +229,7 @@ func TestRFQInvitationMatchingAndWorkflow(t *testing.T) {
 		t.Fatalf("manufacturer A inbox failed: %d %s", inboxA.Code, inboxA.Body.String())
 	}
 	if len(manufacturerAInvites) != 1 || manufacturerAInvites[0].WorkshopID != workshops[0].ID ||
-		manufacturerAInvites[0].RFQ.Title != rfq.Title || !manufacturerAInvites[0].CanRespond {
+		manufacturerAInvites[0].RFQ.Title != rfq.Title || manufacturerAInvites[0].RFQ.Tolerances != rfq.Tolerances || manufacturerAInvites[0].RFQ.SpecialInstructions != rfq.SpecialInstructions || !manufacturerAInvites[0].CanRespond {
 		t.Fatalf("manufacturer A received incorrect invitation data: %+v", manufacturerAInvites)
 	}
 	var manufacturerBInvites []manufacturerInvitationResponse
@@ -248,6 +266,26 @@ func TestRFQInvitationMatchingAndWorkflow(t *testing.T) {
 	}
 	if got := request(http.MethodPatch, secondPath, manufacturerBToken, invitationStatusRequest{Status: models.InviteDeclined}).Code; got != http.StatusOK {
 		t.Fatalf("decline status = %d, want 200", got)
+	}
+	thirdID := invitationIDs[workshops[5].ID]
+	thirdPath := "/api/manufacturer/invitations/" + uintString(thirdID)
+	if err := tx.Model(&models.Workshop{}).Where("id = ?", workshops[5].ID).
+		Updates(map[string]any{"verified": false, "verification_status": "correction-requested"}).Error; err != nil {
+		t.Fatalf("could not revoke workshop approval: %v", err)
+	}
+	if got := request(http.MethodPatch, thirdPath, manufacturerCToken, invitationStatusRequest{Status: models.InviteAccepted}).Code; got != http.StatusConflict {
+		t.Fatalf("accept after approval loss status = %d, want 409", got)
+	}
+	if got := request(http.MethodPatch, thirdPath, manufacturerCToken, invitationStatusRequest{Status: models.InviteDeclined}).Code; got != http.StatusOK {
+		t.Fatalf("decline after approval loss status = %d, want 200", got)
+	}
+	var answeredInvites []manufacturerInvitationResponse
+	answeredInbox := request(http.MethodGet, "/api/manufacturer/invitations", manufacturerAToken, nil)
+	if answeredInbox.Code != http.StatusOK || json.Unmarshal(answeredInbox.Body.Bytes(), &answeredInvites) != nil {
+		t.Fatalf("answered manufacturer inbox failed: %d %s", answeredInbox.Code, answeredInbox.Body.String())
+	}
+	if len(answeredInvites) != 1 || answeredInvites[0].CanRespond {
+		t.Fatalf("accepted invitation still reports can_respond: %+v", answeredInvites)
 	}
 	if got := request(http.MethodPatch, secondPath, manufacturerBToken, invitationStatusRequest{Status: "pending"}).Code; got != http.StatusBadRequest {
 		t.Fatalf("invalid response status = %d, want 400", got)

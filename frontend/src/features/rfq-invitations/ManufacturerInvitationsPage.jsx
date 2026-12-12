@@ -57,6 +57,8 @@ export default function ManufacturerInvitationsPage() {
             <dl className="mt-5 grid gap-3 border-t border-line pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
               <div><dt className="text-muted">Quantity</dt><dd className="mt-1 font-medium text-ink">{invitation.rfq.quantity}</dd></div>
               <div><dt className="text-muted">Dimensions</dt><dd className="mt-1 font-medium text-ink">{invitation.rfq.dimensions || 'Not specified'}</dd></div>
+              <div><dt className="text-muted">Tolerances</dt><dd className="mt-1 font-medium text-ink">{invitation.rfq.tolerances || 'Not specified'}</dd></div>
+              <div><dt className="text-muted">Special instructions</dt><dd className="mt-1 font-medium text-ink">{invitation.rfq.special_instructions || 'None'}</dd></div>
               <div><dt className="text-muted">Delivery location</dt><dd className="mt-1 font-medium text-ink">{invitation.rfq.delivery_location || 'Not specified'}</dd></div>
               <div><dt className="text-muted">Quotation deadline</dt><dd className="mt-1 font-medium text-ink">{new Date(invitation.rfq.deadline).toLocaleString()}</dd></div>
             </dl>

@@ -20,15 +20,62 @@ var (
 	errWorkshopNotMatched            = errors.New("all workshops must be approved and match the RFQ")
 	errInvitationAlreadyExists       = errors.New("workshop already invited to this RFQ")
 	errInvitationAlreadyResponded    = errors.New("invitation has already been answered")
+	errWorkshopNotEligible           = errors.New("workshop is no longer eligible")
 )
 
+type matchCapabilityResponse struct {
+	ID           uint   `json:"id"`
+	Process      string `json:"process"`
+	Material     string `json:"material"`
+	MachineType  string `json:"machine_type"`
+	MinDimension string `json:"min_dimension"`
+	MaxDimension string `json:"max_dimension"`
+	MOQ          int    `json:"moq"`
+	LeadTimeDays int    `json:"lead_time_days"`
+}
+
+type matchWorkshopResponse struct {
+	ID                 uint                      `json:"id"`
+	Name               string                    `json:"name"`
+	Address            string                    `json:"address"`
+	OperatingLocations string                    `json:"operating_locations"`
+	Description        string                    `json:"description"`
+	Capabilities       []matchCapabilityResponse `json:"capabilities"`
+}
+
 type rfqMatchResponse struct {
-	RFQID     uint                            `json:"rfq_id"`
-	RFQStatus models.RFQStatus                `json:"rfq_status"`
-	Deadline  time.Time                       `json:"deadline"`
-	CanInvite bool                            `json:"can_invite"`
-	Filters   services.WorkshopSearchFilters  `json:"filters"`
-	Workshops []services.WorkshopSearchResult `json:"workshops"`
+	RFQID     uint                           `json:"rfq_id"`
+	RFQStatus models.RFQStatus               `json:"rfq_status"`
+	Deadline  time.Time                      `json:"deadline"`
+	CanInvite bool                           `json:"can_invite"`
+	Filters   services.WorkshopSearchFilters `json:"filters"`
+	Workshops []matchWorkshopResponse        `json:"workshops"`
+}
+
+func matchWorkshopResponses(matches []services.WorkshopSearchResult) []matchWorkshopResponse {
+	responses := make([]matchWorkshopResponse, 0, len(matches))
+	for _, match := range matches {
+		capabilities := make([]matchCapabilityResponse, 0, len(match.Capabilities))
+		for _, capability := range match.Capabilities {
+			capabilities = append(capabilities, matchCapabilityResponse{
+				ID: capability.ID, Process: capability.Process, Material: capability.Material,
+				MachineType: capability.MachineType, MinDimension: capability.MinDimension,
+				MaxDimension: capability.MaxDimension, MOQ: capability.MOQ,
+				LeadTimeDays: capability.LeadTimeDays,
+			})
+		}
+		responses = append(responses, matchWorkshopResponse{
+			ID: match.ID, Name: match.Name, Address: match.Address,
+			OperatingLocations: match.OperatingLocations, Description: match.Description,
+			Capabilities: capabilities,
+		})
+	}
+	return responses
+}
+
+func workshopEligible(workshop models.Workshop, owner models.User) bool {
+	return workshop.Verified && workshop.VerificationStatus == "approved" &&
+		owner.Status == models.StatusActive
 }
 
 type invitationCreateRequest struct {
@@ -51,15 +98,17 @@ type buyerInvitationResponse struct {
 }
 
 type invitationRFQSummary struct {
-	ID               uint             `json:"id"`
-	Title            string           `json:"title"`
-	Process          string           `json:"process"`
-	Material         string           `json:"material"`
-	Quantity         int              `json:"quantity"`
-	Dimensions       string           `json:"dimensions"`
-	DeliveryLocation string           `json:"delivery_location"`
-	Deadline         time.Time        `json:"deadline"`
-	Status           models.RFQStatus `json:"status"`
+	ID                  uint             `json:"id"`
+	Title               string           `json:"title"`
+	Process             string           `json:"process"`
+	Material            string           `json:"material"`
+	Quantity            int              `json:"quantity"`
+	Dimensions          string           `json:"dimensions"`
+	Tolerances          string           `json:"tolerances"`
+	SpecialInstructions string           `json:"special_instructions"`
+	DeliveryLocation    string           `json:"delivery_location"`
+	Deadline            time.Time        `json:"deadline"`
+	Status              models.RFQStatus `json:"status"`
 }
 
 type manufacturerInvitationResponse struct {
@@ -138,7 +187,7 @@ func (h *Handler) matchWorkshopsForRFQ(w http.ResponseWriter, r *http.Request) {
 		Deadline:  rfq.Deadline,
 		CanInvite: services.ValidateQuotationWindow(rfq, time.Now()) == nil,
 		Filters:   filters,
-		Workshops: matches,
+		Workshops: matchWorkshopResponses(matches),
 	})
 }
 
@@ -207,6 +256,49 @@ func (h *Handler) createRFQInvitations(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := services.ValidateQuotationWindow(rfq, time.Now()); err != nil {
 			return errRFQNotAvailableForInvitations
+		}
+
+		sortedWorkshopIDs := append([]uint(nil), req.WorkshopIDs...)
+		sort.Slice(sortedWorkshopIDs, func(i, j int) bool { return sortedWorkshopIDs[i] < sortedWorkshopIDs[j] })
+		var selectedWorkshops []models.Workshop
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id IN ?", sortedWorkshopIDs).Order("id ASC").
+			Find(&selectedWorkshops).Error; err != nil {
+			return err
+		}
+		if len(selectedWorkshops) != len(sortedWorkshopIDs) {
+			return errWorkshopNotMatched
+		}
+		ownerIDs := make([]uint, 0, len(selectedWorkshops))
+		seenOwners := make(map[uint]struct{}, len(selectedWorkshops))
+		for _, workshop := range selectedWorkshops {
+			if _, seen := seenOwners[workshop.UserID]; !seen {
+				seenOwners[workshop.UserID] = struct{}{}
+				ownerIDs = append(ownerIDs, workshop.UserID)
+			}
+		}
+		sort.Slice(ownerIDs, func(i, j int) bool { return ownerIDs[i] < ownerIDs[j] })
+		var owners []models.User
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id IN ?", ownerIDs).Order("id ASC").Find(&owners).Error; err != nil {
+			return err
+		}
+		ownersByID := make(map[uint]models.User, len(owners))
+		for _, owner := range owners {
+			ownersByID[owner.ID] = owner
+		}
+		for _, workshop := range selectedWorkshops {
+			owner, ok := ownersByID[workshop.UserID]
+			if !ok || !workshopEligible(workshop, owner) {
+				return errWorkshopNotMatched
+			}
+		}
+		var matchingCapabilities []models.Capability
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("workshop_id IN ?", sortedWorkshopIDs).
+			Where("LOWER(process) = LOWER(?) AND LOWER(material) = LOWER(?)", rfq.Process, rfq.Material).
+			Order("id ASC").Find(&matchingCapabilities).Error; err != nil {
+			return err
 		}
 
 		matches, err := services.SearchWorkshops(tx, services.WorkshopSearchFilters{
@@ -342,10 +434,11 @@ func (h *Handler) listManufacturerInvitations(w http.ResponseWriter, r *http.Req
 			ID: invitation.ID, RFQID: invitation.RFQID,
 			WorkshopID: invitation.WorkshopID, WorkshopName: invitation.Workshop.Name,
 			Status: invitation.Status, CreatedAt: invitation.CreatedAt, UpdatedAt: invitation.UpdatedAt,
-			CanRespond: services.ValidateQuotationWindow(rfq, time.Now()) == nil,
+			CanRespond: invitation.Status == models.InvitePending && services.ValidateQuotationWindow(rfq, time.Now()) == nil,
 			RFQ: invitationRFQSummary{
 				ID: rfq.ID, Title: rfq.Title, Process: rfq.Process, Material: rfq.Material,
 				Quantity: rfq.Quantity, Dimensions: rfq.Dimensions,
+				Tolerances: rfq.Tolerances, SpecialInstructions: rfq.SpecialInstructions,
 				DeliveryLocation: rfq.DeliveryLocation, Deadline: rfq.Deadline, Status: rfq.Status,
 			},
 		})
@@ -399,6 +492,21 @@ func (h *Handler) respondToInvitation(w http.ResponseWriter, r *http.Request) {
 		if invitation.Status != req.Status && invitation.Status != models.InvitePending {
 			return errInvitationAlreadyResponded
 		}
+		if req.Status == models.InviteAccepted && invitation.Status == models.InvitePending {
+			var workshop models.Workshop
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				First(&workshop, invitation.WorkshopID).Error; err != nil {
+				return err
+			}
+			var owner models.User
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				First(&owner, workshop.UserID).Error; err != nil {
+				return err
+			}
+			if owner.ID != user.ID || !workshopEligible(workshop, owner) {
+				return errWorkshopNotEligible
+			}
+		}
 		if invitation.Status != req.Status {
 			invitation.Status = req.Status
 			if err := tx.Save(&invitation).Error; err != nil {
@@ -415,6 +523,8 @@ func (h *Handler) respondToInvitation(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusConflict, "RFQ is not accepting invitation responses")
 		case errors.Is(err, errInvitationAlreadyResponded):
 			writeError(w, http.StatusConflict, "invitation has already been answered")
+		case errors.Is(err, errWorkshopNotEligible):
+			writeError(w, http.StatusConflict, "workshop is no longer eligible to accept this invitation")
 		default:
 			writeError(w, http.StatusInternalServerError, "could not update invitation")
 		}
