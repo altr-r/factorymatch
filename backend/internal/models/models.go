@@ -173,11 +173,14 @@ type RFQInvitation struct {
 
 // Clarification is one 2.4 message in an RFQ clarification thread.
 type Clarification struct {
-	ID        uint      `gorm:"primaryKey" json:"id"`
-	RFQID     uint      `gorm:"index" json:"rfq_id"`
-	SenderID  uint      `json:"sender_id"`
-	Message   string    `json:"message"`
-	CreatedAt time.Time `json:"created_at"`
+	ID           uint          `gorm:"primaryKey" json:"id"`
+	RFQID        uint          `gorm:"index:idx_clarifications_rfq_invitation,priority:1" json:"rfq_id"`
+	InvitationID *uint         `gorm:"index:idx_clarifications_rfq_invitation,priority:2;index:idx_clarifications_invitation_order,priority:1" json:"invitation_id,omitempty"`
+	SenderID     uint          `json:"sender_id"`
+	Message      string        `gorm:"type:text;not null" json:"message"`
+	CreatedAt    time.Time     `gorm:"index:idx_clarifications_invitation_order,priority:2" json:"created_at"`
+	Sender       User          `gorm:"foreignKey:SenderID;constraint:OnDelete:RESTRICT;" json:"-"`
+	Invitation   RFQInvitation `gorm:"foreignKey:InvitationID;constraint:OnDelete:RESTRICT;" json:"-"`
 }
 
 // Quotation is a 3.1 manufacturer quotation against an open RFQ.

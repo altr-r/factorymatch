@@ -7,14 +7,12 @@ The server remains the authorization and status-transition boundary.
 
 ## Shared integration pending
 
-At base commit a751d3e, AuthContext, ProtectedRoute and the shared API client
-are placeholders. No shared auth implementation or other feature is replaced.
-The proposed integration contract is `useAuth()` returning `user` (id, role),
-`token` (Bearer access token), and `loading`. Coordinate with the C.1 owner;
-if their final contract differs, adapt RFQDetailPage and the feature-local API
-adapter. On logout or session replacement, the shared auth owner should clear
-TanStack Query caches. Once shared API and RFQ-history query keys are finalized,
-reuse the shared request function and invalidate the applicable history queries.
+AuthContext and ProtectedRoute remain placeholders; the shared API wrapper
+attaches the localStorage token and backend endpoints remain the authorization
+boundary. RFQDetailPage mounts matching/invitations, clarification conversations,
+and this status panel. When the C.1 auth flow is connected, converge the feature
+components on the shared user/token context and clear TanStack Query caches on
+logout or session replacement.
 
 The actual RFQ detail page requires real auth. A separate, local-only preview
 can test this component against the test server without changing the shared auth

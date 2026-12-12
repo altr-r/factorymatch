@@ -144,6 +144,12 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 	mux.Handle("GET /api/manufacturer/invitations", chain(h.listManufacturerInvitations, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 	mux.Handle("PATCH /api/manufacturer/invitations/{id}", chain(h.respondToInvitation, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 
+	// 2.4 RFQ clarification conversations, scoped to invitations.
+	mux.Handle("GET /api/buyer/rfqs/{id}/clarifications", chain(h.listBuyerClarificationThreads, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	mux.Handle("POST /api/buyer/rfqs/{id}/invitations/{invitationID}/clarifications", chain(h.createBuyerClarification, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	mux.Handle("GET /api/manufacturer/invitations/{invitationID}/clarifications", chain(h.getManufacturerClarificationThread, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+	mux.Handle("POST /api/manufacturer/invitations/{invitationID}/clarifications", chain(h.createManufacturerClarification, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+
 	// 1.5 Workshop Shortlisting (buyer only).
 	mux.Handle("GET /api/buyer/shortlist", chain(h.listShortlist, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
 	mux.Handle("POST /api/buyer/shortlist", chain(h.addShortlist, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))

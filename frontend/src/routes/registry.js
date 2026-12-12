@@ -82,10 +82,10 @@ export const routeRegistry = [
   },
   {
     id: 'rfq-detail', path: '/rfqs/:id', label: 'RFQ detail', group: 'Buyer', roles: ['buyer', 'manufacturer'],
-    icon: ClipboardList, feature: 'Module 2', status: 'partial', nav: false, shell: 'app',
+    icon: ClipboardList, feature: '2.3 / 2.4 / 2.5', status: 'partial', nav: false, shell: 'app',
     owner: 'Unassigned',
-    description: 'Review capability matches, workshop invitations, and the current RFQ status.',
-    nextStep: 'Add technical drawings and clarification threads; 2.3 invitations and 2.5 status are connected.',
+    description: 'Review capability matches, workshop invitations, clarification conversations, and RFQ status.',
+    nextStep: 'Connect technical drawing upload and buyer RFQ history; matching, clarifications, and status are available.',
   },
   {
     id: 'quotations', path: '/quotations', label: 'Quotations', group: 'Buyer', roles: ['buyer'],
@@ -124,10 +124,10 @@ export const routeRegistry = [
   },
   {
     id: 'manufacturer-invitations', path: '/manufacturer/invitations', label: 'RFQ invitations', group: 'Manufacturer', roles: ['manufacturer'],
-    icon: MailOpen, feature: '2.3', status: 'ready', nav: true, shell: 'app',
+    icon: MailOpen, feature: '2.3 / 2.4', status: 'ready', nav: true, shell: 'app',
     owner: 'Unassigned',
-    description: 'Review RFQs sent to your workshops and accept or decline pending invitations.',
-    nextStep: 'Respond while the RFQ is open and its quotation deadline has not passed.',
+    description: 'Review RFQs, respond to invitations, and discuss requirements with each buyer.',
+    nextStep: 'Accept or decline invitations and use each invitation’s private clarification thread.',
   },
   {
     id: 'capabilities', path: '/capabilities', label: 'Capabilities', group: 'Manufacturer', roles: ['manufacturer'],

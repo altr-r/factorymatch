@@ -52,13 +52,15 @@ if err := services.ValidateQuotationWindow(rfq, time.Now()); err != nil {
 and RFQ status atomically. This prevents races with close/cancel and quotation
 writes when all participating handlers follow the shared locking contract.
 
-The existing frontend AuthContext and API client are TODO shells. This patch
-intentionally does not replace shared auth, RFQ creation, or other teammates'
-frontend work. After authentication is available, add the status controls and
-query invalidation to the RFQ detail/history pages using the team's shared
-request wrapper and TanStack Query. The status read response is buyer-only;
-`accepting_quotations` represents the RFQ window, not a particular supplier's
-eligibility or invitation status.
+The existing frontend AuthContext remains a placeholder. The RFQ status panel
+and 2.4 clarification panels use the shared fetch API wrapper and TanStack
+Query; backend role and ownership checks remain authoritative. The status read
+response is buyer-only; `accepting_quotations` represents the RFQ window, not a
+particular supplier's eligibility or invitation status.
+
+Feature 2.4 clarification writes lock the invitation and then the RFQ row,
+validate the same open, pre-deadline quotation window, and preserve read access
+to the conversation after that window closes.
 
 ## Verification
 

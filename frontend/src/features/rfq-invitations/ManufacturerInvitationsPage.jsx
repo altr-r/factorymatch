@@ -4,21 +4,27 @@ import {
   listManufacturerInvitations,
   respondToRFQInvitation,
 } from '../../services/api.js'
+import ManufacturerClarificationsPanel from '../rfq-clarifications/ManufacturerClarificationsPanel.jsx'
 
 export default function ManufacturerInvitationsPage() {
   const queryClient = useQueryClient()
-  const identityQuery = useQuery({ queryKey: ['current-user'], queryFn: getCurrentUser })
+  const identityQuery = useQuery({
+    queryKey: ['current-user'],
+    queryFn: getCurrentUser,
+    refetchOnMount: 'always',
+  })
+  const manufacturerId = identityQuery.data?.id
   const invitationsQuery = useQuery({
-    queryKey: ['manufacturer-invitations'],
+    queryKey: ['manufacturer-invitations', manufacturerId],
     queryFn: listManufacturerInvitations,
-    enabled: identityQuery.data?.role === 'manufacturer',
+    enabled: identityQuery.data?.role === 'manufacturer' && Boolean(manufacturerId),
   })
   const responseMutation = useMutation({
     mutationFn: ({ invitationId, status }) => respondToRFQInvitation(invitationId, status),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['manufacturer-invitations'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['manufacturer-invitations', manufacturerId] }),
   })
 
-  if (identityQuery.isPending) return <p role="status">Loading invitation access…</p>
+  if (identityQuery.isPending || identityQuery.isFetching) return <p role="status">Loading invitation access…</p>
   if (identityQuery.isError) return <p role="alert">{identityQuery.error.message}</p>
   if (identityQuery.data.role !== 'manufacturer') {
     return <p role="alert">An active manufacturer account is required to view these invitations.</p>
@@ -83,6 +89,7 @@ export default function ManufacturerInvitationsPage() {
             {invitation.status === 'pending' && !canRespond && (
               <p className="mt-4 text-sm text-muted">The RFQ response window is closed.</p>
             )}
+            <ManufacturerClarificationsPanel invitationId={invitation.id} manufacturerId={manufacturerId} />
             </article>
           )
         })}

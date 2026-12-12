@@ -2,6 +2,7 @@ import { useParams } from 'react-router'
 import { useAuth } from '../../context/useAuth.js'
 import RFQStatusPanel from './RFQStatusPanel.jsx'
 import RFQInvitationPanel from '../rfq-invitations/RFQInvitationPanel.jsx'
+import BuyerClarificationsPanel from '../rfq-clarifications/BuyerClarificationsPanel.jsx'
 
 export default function RFQDetailPage() {
   const { id } = useParams()
@@ -14,6 +15,7 @@ export default function RFQDetailPage() {
         <p className="mt-3 max-w-2xl text-muted">Review approved capability matches and track workshop invitations for this request.</p>
       </header>
       <RFQInvitationPanel key={id} rfqId={id} />
+      <BuyerClarificationsPanel rfqId={id} />
       {!loading && user?.role === 'buyer' && <RFQStatusPanel key={`${user.id}:${id}`} rfqId={id} buyerId={user.id} accessToken={token} />}
       {!loading && !user && <p className="mt-6 rounded-xl border border-line bg-white p-4 text-muted">RFQ status controls require the shared authentication context. Invitation management checks the authenticated API account.</p>}
     </div>
