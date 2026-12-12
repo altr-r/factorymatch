@@ -4,6 +4,7 @@ import PageShell from './components/PageShell.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import Home from './pages/Home.jsx'
+import SupplierComparisonPage from './features/supplier-award/SupplierComparisonPage.jsx'
 import RFQDetailPage from './features/rfq-status/RFQDetailPage.jsx'
 import { appRoutes, authRoutes } from './routes/registry.js'
 
@@ -22,7 +23,7 @@ export default function App() {
             element={
               route.roles.length ? (
                 <ProtectedRoute roles={route.roles}>
-                  {route.id === 'rfq-detail' ? <RFQDetailPage route={route} /> : <PageShell route={route} />}
+                  {route.id === 'rfq-detail' ? <RFQDetailPage route={route} /> : route.id === 'quotation-compare' ? <SupplierComparisonPage /> : <PageShell route={route} />}
                 </ProtectedRoute>
               ) : (
                 <PageShell route={route} />
