@@ -88,3 +88,25 @@ export function respondToRFQInvitation(invitationId, status) {
     body: { status },
   })
 }
+
+export function getBuyerRFQClarifications(rfqId) {
+  return request(`/api/buyer/rfqs/${rfqId}/clarifications`)
+}
+
+export function createBuyerRFQClarification(rfqId, invitationId, message) {
+  return request(`/api/buyer/rfqs/${rfqId}/invitations/${invitationId}/clarifications`, {
+    method: 'POST',
+    body: { message },
+  })
+}
+
+export function getManufacturerClarificationThread(invitationId) {
+  return request(`/api/manufacturer/invitations/${invitationId}/clarifications`)
+}
+
+export function createManufacturerClarification(invitationId, message) {
+  return request(`/api/manufacturer/invitations/${invitationId}/clarifications`, {
+    method: 'POST',
+    body: { message },
+  })
+}

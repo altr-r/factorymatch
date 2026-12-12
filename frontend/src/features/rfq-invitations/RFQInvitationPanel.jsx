@@ -13,17 +13,22 @@ export default function RFQInvitationPanel({ rfqId }) {
   const [district, setDistrict] = useState('')
   const [selectedIds, setSelectedIds] = useState([])
   const [mutationError, setMutationError] = useState('')
-  const identityQuery = useQuery({ queryKey: ['current-user'], queryFn: getCurrentUser })
+  const identityQuery = useQuery({
+    queryKey: ['current-user'],
+    queryFn: getCurrentUser,
+    refetchOnMount: 'always',
+  })
   const isBuyer = identityQuery.data?.role === 'buyer'
+  const buyerId = identityQuery.data?.id
   const matchesQuery = useQuery({
-    queryKey: ['rfq-matches', rfqId, district],
+    queryKey: ['rfq-matches', buyerId, rfqId, district],
     queryFn: () => getRFQMatches(rfqId, district),
-    enabled: isBuyer && Boolean(rfqId),
+    enabled: isBuyer && Boolean(buyerId) && Boolean(rfqId),
   })
   const invitationsQuery = useQuery({
-    queryKey: ['buyer-rfq-invitations', rfqId],
+    queryKey: ['buyer-rfq-invitations', buyerId, rfqId],
     queryFn: () => getBuyerRFQInvitations(rfqId),
-    enabled: isBuyer && Boolean(rfqId),
+    enabled: isBuyer && Boolean(buyerId) && Boolean(rfqId),
   })
   const invitedIds = useMemo(
     () => new Set((invitationsQuery.data || []).map((invitation) => invitation.workshop_id)),
@@ -35,14 +40,14 @@ export default function RFQInvitationPanel({ rfqId }) {
     onSuccess: async () => {
       setSelectedIds([])
       setMutationError('')
-      await queryClient.invalidateQueries({ queryKey: ['buyer-rfq-invitations', rfqId] })
-      await queryClient.invalidateQueries({ queryKey: ['rfq-matches', rfqId] })
+      await queryClient.invalidateQueries({ queryKey: ['buyer-rfq-invitations', buyerId, rfqId] })
+      await queryClient.invalidateQueries({ queryKey: ['rfq-matches', buyerId, rfqId] })
     },
     onError: async (error) => {
       setMutationError(error.message)
-      await queryClient.invalidateQueries({ queryKey: ['buyer-rfq-invitations', rfqId] })
-      await queryClient.invalidateQueries({ queryKey: ['rfq-matches', rfqId] })
-      const freshInvitations = queryClient.getQueryData(['buyer-rfq-invitations', rfqId]) || []
+      await queryClient.invalidateQueries({ queryKey: ['buyer-rfq-invitations', buyerId, rfqId] })
+      await queryClient.invalidateQueries({ queryKey: ['rfq-matches', buyerId, rfqId] })
+      const freshInvitations = queryClient.getQueryData(['buyer-rfq-invitations', buyerId, rfqId]) || []
       const freshInvitedIds = new Set(freshInvitations.map((invitation) => invitation.workshop_id))
       setSelectedIds((current) => current.filter((id) => !freshInvitedIds.has(id)))
     },
