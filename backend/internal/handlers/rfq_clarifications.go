@@ -15,12 +15,16 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-const maxClarificationMessageLength = 4000
+const (
+	maxClarificationMessageLength = 4000
+	maxClarificationMessages      = 200
+)
 
 var (
 	errClarificationWindowClosed = errors.New("clarifications are not open")
 	errClarificationDeclined     = errors.New("declined invitations are read-only")
 	errClarificationNotStarted   = errors.New("manufacturer must ask a question before the buyer can respond")
+	errClarificationIneligible   = errors.New("workshop is no longer eligible")
 )
 
 type clarificationCreateRequest struct {
@@ -37,13 +41,16 @@ type clarificationMessageResponse struct {
 }
 
 type clarificationThreadResponse struct {
-	InvitationID     uint                           `json:"invitation_id"`
-	RFQID            uint                           `json:"rfq_id"`
-	WorkshopID       uint                           `json:"workshop_id"`
-	WorkshopName     string                         `json:"workshop_name"`
-	InvitationStatus models.InvitationStatus        `json:"invitation_status"`
-	CanSend          bool                           `json:"can_send"`
-	Messages         []clarificationMessageResponse `json:"messages"`
+	InvitationID      uint                           `json:"invitation_id"`
+	RFQID             uint                           `json:"rfq_id"`
+	WorkshopID        uint                           `json:"workshop_id"`
+	WorkshopName      string                         `json:"workshop_name"`
+	InvitationStatus  models.InvitationStatus        `json:"invitation_status"`
+	CanSend           bool                           `json:"can_send"`
+	Messages          []clarificationMessageResponse `json:"messages"`
+	TotalMessages     int64                          `json:"total_messages"`
+	MessageLimit      int                            `json:"message_limit"`
+	MessagesTruncated bool                           `json:"messages_truncated"`
 }
 
 func clarificationPathID(w http.ResponseWriter, r *http.Request, key string) (uint, bool) {
@@ -73,7 +80,10 @@ func readClarificationMessage(w http.ResponseWriter, r *http.Request) (string, b
 	return req.Message, true
 }
 
-func invitationCanSend(rfq models.RFQ, invitation models.RFQInvitation, now time.Time) bool {
+func invitationCanSend(rfq models.RFQ, invitation models.RFQInvitation, eligible bool, now time.Time) bool {
+	if !eligible {
+		return false
+	}
 	if invitation.Status != models.InvitePending && invitation.Status != models.InviteAccepted {
 		return false
 	}
@@ -92,36 +102,83 @@ func clarificationMessageResponses(messages []models.Clarification) []clarificat
 	return responses
 }
 
-func loadClarificationMessages(db *gorm.DB, invitation models.RFQInvitation) ([]models.Clarification, error) {
+type clarificationHistory struct {
+	Messages  []models.Clarification
+	Total     int64
+	Truncated bool
+}
+
+func loadClarificationMessages(db *gorm.DB, invitation models.RFQInvitation) (clarificationHistory, error) {
+	var total int64
+	if err := db.Model(&models.Clarification{}).
+		Where("rfq_id = ? AND invitation_id = ?", invitation.RFQID, invitation.ID).
+		Count(&total).Error; err != nil {
+		return clarificationHistory{}, err
+	}
 	var messages []models.Clarification
 	err := db.Preload("Sender").
 		Where("rfq_id = ? AND invitation_id = ?", invitation.RFQID, invitation.ID).
-		Order("created_at ASC, id ASC").Find(&messages).Error
-	return messages, err
+		Order("created_at DESC, id DESC").
+		Limit(maxClarificationMessages).Find(&messages).Error
+	if err != nil {
+		return clarificationHistory{}, err
+	}
+	for left, right := 0, len(messages)-1; left < right; left, right = left+1, right-1 {
+		messages[left], messages[right] = messages[right], messages[left]
+	}
+	return clarificationHistory{
+		Messages: messages, Total: total,
+		Truncated: total > int64(len(messages)),
+	}, nil
+}
+
+func clarificationEligibility(db *gorm.DB, invitations []models.RFQInvitation) (map[uint]bool, error) {
+	ownerIDs := make([]uint, 0, len(invitations))
+	seen := make(map[uint]struct{}, len(invitations))
+	for _, invitation := range invitations {
+		if _, ok := seen[invitation.Workshop.UserID]; !ok {
+			seen[invitation.Workshop.UserID] = struct{}{}
+			ownerIDs = append(ownerIDs, invitation.Workshop.UserID)
+		}
+	}
+	var owners []models.User
+	if len(ownerIDs) > 0 {
+		if err := db.Where("id IN ?", ownerIDs).Find(&owners).Error; err != nil {
+			return nil, err
+		}
+	}
+	ownersByID := make(map[uint]models.User, len(owners))
+	for _, owner := range owners {
+		ownersByID[owner.ID] = owner
+	}
+	eligible := make(map[uint]bool, len(invitations))
+	for _, invitation := range invitations {
+		owner, ok := ownersByID[invitation.Workshop.UserID]
+		eligible[invitation.ID] = ok && workshopEligible(invitation.Workshop, owner)
+	}
+	return eligible, nil
 }
 
 func makeClarificationThreadResponse(
 	invitation models.RFQInvitation,
-	messages []models.Clarification,
+	history clarificationHistory,
 	rfq models.RFQ,
 	userRole models.Role,
+	eligible bool,
+	manufacturerStarted bool,
 	now time.Time,
 ) clarificationThreadResponse {
-	canSend := invitationCanSend(rfq, invitation, now)
-	if userRole == models.RoleBuyer {
+	canSend := invitationCanSend(rfq, invitation, eligible, now)
+	if userRole == models.RoleBuyer && !manufacturerStarted {
 		canSend = false
-		for _, message := range messages {
-			if message.SenderID != rfq.BuyerID {
-				canSend = invitationCanSend(rfq, invitation, now)
-				break
-			}
-		}
 	}
 	return clarificationThreadResponse{
 		InvitationID: invitation.ID, RFQID: invitation.RFQID,
 		WorkshopID: invitation.WorkshopID, WorkshopName: invitation.Workshop.Name,
 		InvitationStatus: invitation.Status, CanSend: canSend,
-		Messages: clarificationMessageResponses(messages),
+		Messages:      clarificationMessageResponses(history.Messages),
+		TotalMessages: history.Total, MessageLimit: maxClarificationMessages,
+		MessagesTruncated: history.Truncated,
 	}
 }
 
@@ -178,13 +235,18 @@ func (h *Handler) getManufacturerClarificationThread(w http.ResponseWriter, r *h
 		writeClarificationReadError(w, err)
 		return
 	}
-	messages, err := loadClarificationMessages(db, invitation)
+	history, err := loadClarificationMessages(db, invitation)
+	if err != nil {
+		writeClarificationReadError(w, err)
+		return
+	}
+	eligible, err := clarificationEligibility(db, []models.RFQInvitation{invitation})
 	if err != nil {
 		writeClarificationReadError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, makeClarificationThreadResponse(
-		invitation, messages, rfq, models.RoleManufacturer, time.Now(),
+		invitation, history, rfq, models.RoleManufacturer, eligible[invitation.ID], true, time.Now(),
 	))
 }
 
@@ -209,30 +271,30 @@ func (h *Handler) listBuyerClarificationThreads(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	invitationIDs := make([]uint, 0, len(invitations))
-	for _, invitation := range invitations {
-		invitationIDs = append(invitationIDs, invitation.ID)
-	}
-	var messages []models.Clarification
-	if err := db.Preload("Sender").
-		Where("rfq_id = ? AND invitation_id IN ?", rfq.ID, invitationIDs).
-		Order("created_at ASC, id ASC").Find(&messages).Error; err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load clarification messages")
+	eligible, err := clarificationEligibility(db, invitations)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not verify clarification access")
 		return
-	}
-	messagesByInvitation := make(map[uint][]models.Clarification, len(invitations))
-	for _, message := range messages {
-		if message.InvitationID != nil {
-			messagesByInvitation[*message.InvitationID] = append(
-				messagesByInvitation[*message.InvitationID], message,
-			)
-		}
 	}
 	responses := make([]clarificationThreadResponse, 0, len(invitations))
 	now := time.Now()
 	for _, invitation := range invitations {
+		history, err := loadClarificationMessages(db, invitation)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "could not load clarification messages")
+			return
+		}
+		var manufacturerMessages int64
+		if err := db.Model(&models.Clarification{}).
+			Where("rfq_id = ? AND invitation_id = ? AND sender_id <> ?",
+				rfq.ID, invitation.ID, rfq.BuyerID).
+			Count(&manufacturerMessages).Error; err != nil {
+			writeError(w, http.StatusInternalServerError, "could not load clarification messages")
+			return
+		}
 		responses = append(responses, makeClarificationThreadResponse(
-			invitation, messagesByInvitation[invitation.ID], rfq, models.RoleBuyer, now,
+			invitation, history, rfq, models.RoleBuyer,
+			eligible[invitation.ID], manufacturerMessages > 0, now,
 		))
 	}
 	writeJSON(w, http.StatusOK, responses)
@@ -319,7 +381,20 @@ func (h *Handler) createClarificationMessage(
 		if err := rfqQuery.First(&rfq).Error; err != nil {
 			return err
 		}
-		if !invitationCanSend(rfq, invitation, time.Now()) {
+		var workshop models.Workshop
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			First(&workshop, invitation.WorkshopID).Error; err != nil {
+			return err
+		}
+		var owner models.User
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			First(&owner, workshop.UserID).Error; err != nil {
+			return err
+		}
+		if !workshopEligible(workshop, owner) {
+			return errClarificationIneligible
+		}
+		if !invitationCanSend(rfq, invitation, true, time.Now()) {
 			if invitation.Status == models.InviteDeclined {
 				return errClarificationDeclined
 			}
@@ -355,6 +430,8 @@ func (h *Handler) createClarificationMessage(
 			writeError(w, http.StatusConflict, "clarifications are closed for this RFQ")
 		case errors.Is(err, errClarificationDeclined):
 			writeError(w, http.StatusConflict, "declined invitations are read-only")
+		case errors.Is(err, errClarificationIneligible):
+			writeError(w, http.StatusConflict, "workshop is no longer eligible to participate in this RFQ")
 		case errors.Is(err, errClarificationNotStarted):
 			writeError(w, http.StatusConflict, "manufacturer must ask a question before the buyer can respond")
 		default:

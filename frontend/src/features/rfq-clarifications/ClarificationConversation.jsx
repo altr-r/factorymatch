@@ -29,6 +29,11 @@ export default function ClarificationConversation({ role, rfqId, userId, thread 
 
   return (
     <div className="mt-4">
+      {thread.messages_truncated && (
+        <p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="status">
+          Showing the latest {thread.message_limit} of {thread.total_messages} messages.
+        </p>
+      )}
       {thread.messages.length === 0 ? (
         <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">
           {role === 'manufacturer' && thread.can_send

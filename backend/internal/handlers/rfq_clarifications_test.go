@@ -33,9 +33,9 @@ func TestRFQClarificationThreadsAndAuthorization(t *testing.T) {
 	}
 
 	workshops := []models.Workshop{
-		{UserID: manufacturerA.ID, Name: "Clarification Workshop A1", Address: "Dhaka"},
-		{UserID: manufacturerA.ID, Name: "Clarification Workshop A2", Address: "Dhaka"},
-		{UserID: manufacturerB.ID, Name: "Clarification Workshop B1", Address: "Gazipur"},
+		{UserID: manufacturerA.ID, Name: "Clarification Workshop A1", Address: "Dhaka", Verified: true, VerificationStatus: "approved"},
+		{UserID: manufacturerA.ID, Name: "Clarification Workshop A2", Address: "Dhaka", Verified: true, VerificationStatus: "approved"},
+		{UserID: manufacturerB.ID, Name: "Clarification Workshop B1", Address: "Gazipur", Verified: true, VerificationStatus: "approved"},
 	}
 	for i := range workshops {
 		if err := tx.Create(&workshops[i]).Error; err != nil {
@@ -266,6 +266,45 @@ func TestRFQClarificationThreadsAndAuthorization(t *testing.T) {
 	longMessage := clarificationCreateRequest{Message: strings.Repeat("x", maxClarificationMessageLength+1)}
 	if got := request(http.MethodPost, manufacturerThreadPath, manufacturerAToken, longMessage).Code; got != http.StatusBadRequest {
 		t.Fatalf("oversized message status = %d, want 400", got)
+	}
+
+	bulkMessages := make([]models.Clarification, 0, maxClarificationMessages+5)
+	for i := 0; i < maxClarificationMessages+5; i++ {
+		bulkMessages = append(bulkMessages, models.Clarification{
+			RFQID: rfqs[0].ID, InvitationID: &invitations[1].ID,
+			SenderID: manufacturerA.ID, Message: "Bulk clarification message",
+		})
+	}
+	if err := tx.Create(&bulkMessages).Error; err != nil {
+		t.Fatalf("could not create bulk clarification history: %v", err)
+	}
+	bulkResponse := request(http.MethodGet, "/api/manufacturer/invitations/"+uintString(invitations[1].ID)+"/clarifications", manufacturerAToken, nil)
+	var bulkThread clarificationThreadResponse
+	if bulkResponse.Code != http.StatusOK || json.Unmarshal(bulkResponse.Body.Bytes(), &bulkThread) != nil {
+		t.Fatalf("bulk thread failed: %d %s", bulkResponse.Code, bulkResponse.Body.String())
+	}
+	if len(bulkThread.Messages) != maxClarificationMessages || !bulkThread.MessagesTruncated ||
+		bulkThread.TotalMessages != int64(maxClarificationMessages+5) || bulkThread.MessageLimit != maxClarificationMessages {
+		t.Fatalf("bulk thread was not explicitly bounded: %+v", bulkThread)
+	}
+
+	if err := tx.Model(&models.Workshop{}).Where("id = ?", workshops[0].ID).
+		Updates(map[string]any{"verified": false, "verification_status": "correction-requested"}).Error; err != nil {
+		t.Fatalf("could not revoke workshop approval: %v", err)
+	}
+	if got := request(http.MethodPost, manufacturerThreadPath, manufacturerAToken, clarificationCreateRequest{Message: "After approval loss"}).Code; got != http.StatusConflict {
+		t.Fatalf("manufacturer send after approval loss status = %d, want 409", got)
+	}
+	if got := request(http.MethodPost, buyerThreadPath, buyerToken, clarificationCreateRequest{Message: "Reply after approval loss"}).Code; got != http.StatusConflict {
+		t.Fatalf("buyer send after approval loss status = %d, want 409", got)
+	}
+	revokedRead := request(http.MethodGet, manufacturerThreadPath, manufacturerAToken, nil)
+	var revokedThread clarificationThreadResponse
+	if revokedRead.Code != http.StatusOK || json.Unmarshal(revokedRead.Body.Bytes(), &revokedThread) != nil {
+		t.Fatalf("history after approval loss failed: %d %s", revokedRead.Code, revokedRead.Body.String())
+	}
+	if revokedThread.CanSend || len(revokedThread.Messages) != 2 {
+		t.Fatalf("approval loss did not preserve read-only history: %+v", revokedThread)
 	}
 
 	var persisted []models.Clarification

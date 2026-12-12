@@ -16,7 +16,7 @@ export default function BuyerClarificationsPanel({ rfqId }) {
     enabled: isBuyer && Boolean(userId) && Boolean(rfqId),
   })
 
-  if (identityQuery.isPending || identityQuery.isFetching) {
+  if (identityQuery.isPending) {
     return <p className="mt-6 text-muted" role="status">Loading clarification access…</p>
   }
   if (identityQuery.isError) {
@@ -45,7 +45,7 @@ export default function BuyerClarificationsPanel({ rfqId }) {
                 <p className="mt-1 text-sm text-muted">Invitation {thread.invitation_status}</p>
               </div>
               <span className="rounded-full bg-cloud px-3 py-1 text-xs font-semibold text-ink">
-                {thread.messages.length} message{thread.messages.length === 1 ? '' : 's'}
+                {thread.total_messages ?? thread.messages.length} message{(thread.total_messages ?? thread.messages.length) === 1 ? '' : 's'}
               </span>
             </div>
             <ClarificationConversation role="buyer" rfqId={rfqId} userId={userId} thread={thread} />

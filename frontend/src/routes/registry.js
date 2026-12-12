@@ -85,7 +85,7 @@ export const routeRegistry = [
     icon: ClipboardList, feature: '2.3 / 2.4 / 2.5', status: 'partial', nav: false, shell: 'app',
     owner: 'Unassigned',
     description: 'Review capability matches, workshop invitations, clarification conversations, and RFQ status.',
-    nextStep: 'Connect technical drawing upload and buyer RFQ history; matching, clarifications, and status are available.',
+    nextStep: 'Wire frontend sign-in/session restoration, then connect technical drawing upload and buyer RFQ history. Matching and clarification panels are API-wired but not reachable through normal sign-in yet.',
   },
   {
     id: 'quotations', path: '/quotations', label: 'Quotations', group: 'Buyer', roles: ['buyer'],
@@ -127,14 +127,14 @@ export const routeRegistry = [
     icon: MailOpen, feature: '2.3 / 2.4', status: 'ready', nav: true, shell: 'app',
     owner: 'Unassigned',
     description: 'Review RFQs, respond to invitations, and discuss requirements with each buyer.',
-    nextStep: 'Accept or decline invitations and use each invitation’s private clarification thread.',
+    nextStep: 'Backend ready; frontend partial until sign-in/session restoration is wired. Then accept or decline invitations and use each private clarification thread.',
   },
   {
     id: 'capabilities', path: '/capabilities', label: 'Capabilities', group: 'Manufacturer', roles: ['manufacturer'],
     icon: Settings2, feature: '1.3', status: 'ready', nav: true, shell: 'app',
     owner: 'Ziaur Rahman Zia',
     description: 'List supported processes, materials, machines, dimensions, minimum quantities, and lead times.',
-    nextStep: 'Keep capability records current so buyers can find suitable manufacturing partners.',
+    nextStep: 'Backend ready; frontend partial until sign-in/session restoration is wired. Then keep capability records current for buyer matching.',
   },
   {
     id: 'production', path: '/production', label: 'Production', group: 'Manufacturer', roles: ['manufacturer'],

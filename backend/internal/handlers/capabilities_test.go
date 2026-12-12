@@ -12,10 +12,9 @@ import (
 
 	"factorymatch/internal/auth"
 	"factorymatch/internal/config"
-	"factorymatch/internal/db"
 	"factorymatch/internal/models"
+	"factorymatch/internal/testsupport"
 
-	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
@@ -103,13 +102,9 @@ func openCapabilityTestDB(t *testing.T) *gorm.DB {
 	if dsn == "" {
 		t.Skip("TEST_DATABASE_URL is not configured")
 	}
-
-	database, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	database, err := testsupport.Open(dsn)
 	if err != nil {
-		t.Fatalf("could not connect to test database: %v", err)
-	}
-	if err := db.Migrate(database); err != nil {
-		t.Fatalf("could not migrate test database: %v", err)
+		t.Fatalf("could not open test database: %v", err)
 	}
 	sqlDB, err := database.DB()
 	if err != nil {

@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"factorymatch/internal/models"
+	"factorymatch/internal/testsupport"
 
-	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
@@ -22,9 +22,9 @@ func openTestDB(t *testing.T) *gorm.DB {
 		t.Skip("TEST_DATABASE_URL is not configured")
 	}
 
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	db, err := testsupport.Open(dsn)
 	if err != nil {
-		t.Fatalf("could not connect to test database: %v", err)
+		t.Fatalf("could not open test database: %v", err)
 	}
 
 	sqlDB, err := db.DB()
