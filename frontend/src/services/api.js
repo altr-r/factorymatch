@@ -13,9 +13,17 @@ async function request(path, { method = 'GET', body } = {}) {
   })
   if (response.status === 204) return null
 
-  const payload = await response.json()
+  const text = await response.text()
+  let payload = null
+  if (text) {
+    try {
+      payload = JSON.parse(text)
+    } catch {
+      payload = null
+    }
+  }
   if (!response.ok) {
-    const error = new Error(payload.error || `Request failed (${response.status})`)
+    const error = new Error(payload?.error || `Request failed (${response.status})`)
     error.status = response.status
     throw error
   }
