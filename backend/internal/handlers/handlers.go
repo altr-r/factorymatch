@@ -139,6 +139,16 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 	mux.Handle("DELETE /api/buyer/shortlist/{workshopId}", chain(h.removeShortlist, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
 	mux.Handle("GET /api/buyer/shortlist/recipients", chain(h.shortlistRecipients, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
 
+	// Browser preflight must match OPTIONS before route-specific authentication.
+	mux.Handle("OPTIONS /api/", middleware.CORS(cfg.FrontendOrigin)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})))
+
+	// 2.5 RFQ Status and Deadline Management (buyer owning the RFQ).
+	mux.Handle("GET /api/rfqs/{id}/status", chain(h.getRFQStatus, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	mux.Handle("PATCH /api/rfqs/{id}/close", chain(h.closeRFQ, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	mux.Handle("PATCH /api/rfqs/{id}/cancel", chain(h.cancelRFQ, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+
 	// 3.3 Side-by-Side Quotation Comparison (buyer owning the RFQ only).
 	mux.Handle("GET /api/rfqs/{id}/quotations/compare", chain(h.compareQuotations, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
 }
