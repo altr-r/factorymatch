@@ -8,8 +8,10 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"factorymatch/internal/models"
 )
@@ -23,6 +25,13 @@ type capabilityRequest struct {
 	MOQ          int    `json:"moq"`
 	LeadTimeDays int    `json:"lead_time_days"`
 }
+
+const (
+	maxCapabilityMOQ          = 10_000_000
+	maxCapabilityLeadTimeDays = 3_650
+)
+
+var errDuplicateCapability = errors.New("capability already exists")
 
 var dimensionPattern = regexp.MustCompile(
 	`(?i)^\s*(\d+(?:\.\d+)?)\s*[xX]\s*(\d+(?:\.\d+)?)\s*[xX]\s*(\d+(?:\.\d+)?)\s*(mm|cm|m|in)\s*$`,
@@ -74,15 +83,21 @@ func validateCapability(req *capabilityRequest) string {
 		if field.value == "" {
 			return field.name + " is required"
 		}
-		if len(field.value) > 100 {
+		if utf8.RuneCountInString(field.value) > 100 {
 			return field.name + " must be at most 100 characters"
 		}
 	}
 	if req.MOQ <= 0 {
 		return "moq must be greater than zero"
 	}
+	if req.MOQ > maxCapabilityMOQ {
+		return "moq must be at most 10000000"
+	}
 	if req.LeadTimeDays <= 0 {
 		return "lead_time_days must be greater than zero"
+	}
+	if req.LeadTimeDays > maxCapabilityLeadTimeDays {
+		return "lead_time_days must be at most 3650"
 	}
 
 	minimum, _, err := parseDimension(req.MinDimension)
@@ -111,6 +126,10 @@ func (h *Handler) capabilityWorkshop(w http.ResponseWriter, r *http.Request) (mo
 	if !ok {
 		return models.Workshop{}, false
 	}
+	if user.Status != models.StatusActive {
+		writeError(w, http.StatusForbidden, "active manufacturer account required")
+		return models.Workshop{}, false
+	}
 	workshop, ok := h.loadWorkshop(w, r)
 	if !ok {
 		return models.Workshop{}, false
@@ -120,6 +139,27 @@ func (h *Handler) capabilityWorkshop(w http.ResponseWriter, r *http.Request) (mo
 		return models.Workshop{}, false
 	}
 	return workshop, true
+}
+
+func capabilityExists(tx *gorm.DB, workshopID uint, req capabilityRequest, excludeID uint) (bool, error) {
+	query := tx.Model(&models.Capability{}).
+		Where("workshop_id = ?", workshopID).
+		Where("LOWER(process) = LOWER(?)", req.Process).
+		Where("LOWER(material) = LOWER(?)", req.Material).
+		Where("LOWER(machine_type) = LOWER(?)", req.MachineType).
+		Where("min_dimension = ? AND max_dimension = ?", req.MinDimension, req.MaxDimension).
+		Where("moq = ? AND lead_time_days = ?", req.MOQ, req.LeadTimeDays)
+	if excludeID != 0 {
+		query = query.Where("id <> ?", excludeID)
+	}
+	var count int64
+	err := query.Count(&count).Error
+	return count > 0, err
+}
+
+func lockCapabilityWorkshop(tx *gorm.DB, workshopID uint) error {
+	var workshop models.Workshop
+	return tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&workshop, workshopID).Error
 }
 
 func (h *Handler) listCapabilities(w http.ResponseWriter, r *http.Request) {
@@ -159,7 +199,24 @@ func (h *Handler) createCapability(w http.ResponseWriter, r *http.Request) {
 		MOQ:          req.MOQ,
 		LeadTimeDays: req.LeadTimeDays,
 	}
-	if err := h.DB.Create(&capability).Error; err != nil {
+	err := h.DB.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		if err := lockCapabilityWorkshop(tx, workshop.ID); err != nil {
+			return err
+		}
+		exists, err := capabilityExists(tx, workshop.ID, req, 0)
+		if err != nil {
+			return err
+		}
+		if exists {
+			return errDuplicateCapability
+		}
+		return tx.Create(&capability).Error
+	})
+	if errors.Is(err, errDuplicateCapability) {
+		writeError(w, http.StatusConflict, "an identical capability already exists for this workshop")
+		return
+	}
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not create capability")
 		return
 	}
@@ -184,16 +241,6 @@ func (h *Handler) updateCapability(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var capability models.Capability
-	if err := h.DB.Where("id = ? AND workshop_id = ?", id, workshop.ID).
-		First(&capability).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			writeError(w, http.StatusNotFound, "capability not found")
-		} else {
-			writeError(w, http.StatusInternalServerError, "could not load capability")
-		}
-		return
-	}
 	var req capabilityRequest
 	if !readJSON(w, r, &req) {
 		return
@@ -202,14 +249,40 @@ func (h *Handler) updateCapability(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, message)
 		return
 	}
-	capability.Process = req.Process
-	capability.Material = req.Material
-	capability.MachineType = req.MachineType
-	capability.MinDimension = req.MinDimension
-	capability.MaxDimension = req.MaxDimension
-	capability.MOQ = req.MOQ
-	capability.LeadTimeDays = req.LeadTimeDays
-	if err := h.DB.Save(&capability).Error; err != nil {
+	var capability models.Capability
+	err := h.DB.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		if err := lockCapabilityWorkshop(tx, workshop.ID); err != nil {
+			return err
+		}
+		if err := tx.Where("id = ? AND workshop_id = ?", id, workshop.ID).
+			First(&capability).Error; err != nil {
+			return err
+		}
+		exists, err := capabilityExists(tx, workshop.ID, req, capability.ID)
+		if err != nil {
+			return err
+		}
+		if exists {
+			return errDuplicateCapability
+		}
+		capability.Process = req.Process
+		capability.Material = req.Material
+		capability.MachineType = req.MachineType
+		capability.MinDimension = req.MinDimension
+		capability.MaxDimension = req.MaxDimension
+		capability.MOQ = req.MOQ
+		capability.LeadTimeDays = req.LeadTimeDays
+		return tx.Save(&capability).Error
+	})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		writeError(w, http.StatusNotFound, "capability not found")
+		return
+	}
+	if errors.Is(err, errDuplicateCapability) {
+		writeError(w, http.StatusConflict, "an identical capability already exists for this workshop")
+		return
+	}
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not update capability")
 		return
 	}

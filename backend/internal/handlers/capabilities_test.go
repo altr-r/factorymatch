@@ -45,7 +45,9 @@ func TestValidateCapability(t *testing.T) {
 		{"missing process", func(req *capabilityRequest) { req.Process = " " }},
 		{"missing material", func(req *capabilityRequest) { req.Material = "" }},
 		{"missing machine", func(req *capabilityRequest) { req.MachineType = "" }},
-		{"process too long", func(req *capabilityRequest) { req.Process = string(make([]byte, 101)) }},
+		{"process too long", func(req *capabilityRequest) { req.Process = strings.Repeat("a", 101) }},
+		{"MOQ too large", func(req *capabilityRequest) { req.MOQ = maxCapabilityMOQ + 1 }},
+		{"lead time too large", func(req *capabilityRequest) { req.LeadTimeDays = maxCapabilityLeadTimeDays + 1 }},
 		{"zero MOQ", func(req *capabilityRequest) { req.MOQ = 0 }},
 		{"negative lead time", func(req *capabilityRequest) { req.LeadTimeDays = -1 }},
 		{"invalid dimension format", func(req *capabilityRequest) { req.MinDimension = "10 mm" }},
@@ -68,6 +70,17 @@ func TestValidateCapability(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("multibyte process within character limit", func(t *testing.T) {
+		req := capabilityRequest{
+			Process: strings.Repeat("ক", 100), Material: "Aluminium", MachineType: "Mill",
+			MinDimension: "10 x 20 x 30 mm", MaxDimension: "100 x 200 x 300 mm",
+			MOQ: maxCapabilityMOQ, LeadTimeDays: maxCapabilityLeadTimeDays,
+		}
+		if message := validateCapability(&req); message != "" {
+			t.Fatalf("100-rune process at numeric bounds rejected: %s", message)
+		}
+	})
 
 	t.Run("dimension unit case insensitive", func(t *testing.T) {
 		req := capabilityRequest{
@@ -208,6 +221,10 @@ func TestCapabilityCRUDAPI(t *testing.T) {
 		t.Fatalf("list after create = %d %q", listResponse.Code, listResponse.Body.String())
 	}
 
+	if got := doRequest(http.MethodPost, path, ownerToken, payload).Code; got != http.StatusConflict {
+		t.Fatalf("duplicate create status = %d, want 409", got)
+	}
+
 	invalid := payload
 	invalid.MOQ = 0
 	if got := doRequest(http.MethodPost, path, ownerToken, invalid).Code; got != http.StatusBadRequest {
@@ -240,6 +257,28 @@ func TestCapabilityCRUDAPI(t *testing.T) {
 
 	if got := doRequest(http.MethodDelete, capabilityPath, otherToken, nil).Code; got != http.StatusForbidden {
 		t.Fatalf("other manufacturer delete status = %d, want 403", got)
+	}
+	if err := tx.Model(&models.User{}).Where("id = ?", owner.ID).
+		Update("status", models.StatusSuspended).Error; err != nil {
+		t.Fatalf("could not suspend owner: %v", err)
+	}
+	for _, attempt := range []struct {
+		method string
+		path   string
+		body   any
+	}{
+		{http.MethodGet, path, nil},
+		{http.MethodPost, path, payload},
+		{http.MethodPut, capabilityPath, payload},
+		{http.MethodDelete, capabilityPath, nil},
+	} {
+		if got := doRequest(attempt.method, attempt.path, ownerToken, attempt.body).Code; got != http.StatusForbidden {
+			t.Fatalf("suspended owner %s status = %d, want 403", attempt.method, got)
+		}
+	}
+	if err := tx.Model(&models.User{}).Where("id = ?", owner.ID).
+		Update("status", models.StatusActive).Error; err != nil {
+		t.Fatalf("could not reactivate owner: %v", err)
 	}
 	if response := doRequest(http.MethodDelete, capabilityPath, ownerToken, nil); response.Code != http.StatusNoContent {
 		t.Fatalf("delete status = %d, body %s", response.Code, response.Body.String())
