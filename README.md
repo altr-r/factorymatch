@@ -33,7 +33,7 @@ endpoints, not yet implemented.
 | C.2 Admin verification & access management | Done (verification documents deferred) |
 | 1.1 Buyer organization profile (+ RFQ/order history) | Done |
 | 1.2 Manufacturer workshop profile + photos | Done |
-| 1.3 Capability catalogue | Not started |
+| 1.3 Capability catalogue | Partial (catalogue API and page; app sign-in UI remains unwired) |
 | 1.4 Workshop search | Done |
 | 1.5 Workshop shortlisting | Done |
 | Module 2 (2.1–2.5 RFQ creation, drawings, matching, clarifications, status) | Not started |

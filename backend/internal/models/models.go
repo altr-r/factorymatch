@@ -67,12 +67,13 @@ type Workshop struct {
 	// VerificationStatus is the C.2 review state: pending, under-review,
 	// correction-requested or approved. VerificationNote records the admin's
 	// reason (e.g. why a correction was requested).
-	VerificationStatus string     `json:"verification_status"`
-	VerificationNote   string     `json:"verification_note"`
-	CreatedAt          time.Time  `json:"created_at"`
-	UpdatedAt          time.Time  `json:"updated_at"`
-	VerifiedBy         *uint      `json:"verified_by"`
-	VerifiedAt         *time.Time `json:"verified_at"`
+	VerificationStatus string       `json:"verification_status"`
+	VerificationNote   string       `json:"verification_note"`
+	CreatedAt          time.Time    `json:"created_at"`
+	UpdatedAt          time.Time    `json:"updated_at"`
+	VerifiedBy         *uint        `json:"verified_by"`
+	VerifiedAt         *time.Time   `json:"verified_at"`
+	Capabilities       []Capability `gorm:"foreignKey:WorkshopID;constraint:OnDelete:CASCADE;" json:"capabilities,omitempty"`
 }
 
 // WorkshopPhoto is a 1.2 photograph of previous work.

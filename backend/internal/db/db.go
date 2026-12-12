@@ -7,14 +7,12 @@ import (
 	"factorymatch/internal/models"
 )
 
-
 func Open(dsn string) (*gorm.DB, error) {
 	if dsn == "" {
 		return nil, nil
 	}
 	return gorm.Open(postgres.Open(dsn), &gorm.Config{})
 }
-
 
 func Migrate(db *gorm.DB) error {
 	return db.AutoMigrate(
