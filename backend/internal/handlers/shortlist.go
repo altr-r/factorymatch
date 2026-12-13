@@ -35,9 +35,18 @@ func (h *Handler) listShortlist(w http.ResponseWriter, r *http.Request) {
 	for _, e := range entries {
 		ids = append(ids, e.WorkshopID)
 	}
-	workshops := []models.Workshop{}
+	workshops := []publicWorkshopResponse{}
 	if len(ids) > 0 {
-		_ = h.DB.Where("id IN ?", ids).Find(&workshops).Error
+		var rows []models.Workshop
+		if err := h.DB.Where("id IN ?", ids).Find(&rows).Error; err != nil {
+			writeError(w, http.StatusInternalServerError, "database error")
+			return
+		}
+		for _, ws := range rows {
+			if h.workshopIsPublic(ws) {
+				workshops = append(workshops, toPublicWorkshop(ws))
+			}
+		}
 	}
 	writeJSON(w, http.StatusOK, workshops)
 }
@@ -67,7 +76,7 @@ func (h *Handler) addShortlist(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "workshop not found")
 		return
 	}
-	if !ws.Verified {
+	if !h.workshopIsPublic(ws) {
 		writeError(w, http.StatusBadRequest, "only verified workshops can be shortlisted")
 		return
 	}
@@ -141,9 +150,14 @@ func (h *Handler) shortlistRecipients(w http.ResponseWriter, r *http.Request) {
 	recipients := []recipient{}
 	if len(ids) > 0 {
 		var workshops []models.Workshop
-		_ = h.DB.Where("id IN ?", ids).Find(&workshops).Error
+		if err := h.DB.Where("id IN ?", ids).Find(&workshops).Error; err != nil {
+			writeError(w, http.StatusInternalServerError, "database error")
+			return
+		}
 		for _, ws := range workshops {
-			recipients = append(recipients, recipient{WorkshopID: ws.ID, Name: ws.Name})
+			if h.workshopIsPublic(ws) {
+				recipients = append(recipients, recipient{WorkshopID: ws.ID, Name: ws.Name})
+			}
 		}
 	}
 	writeJSON(w, http.StatusOK, recipients)

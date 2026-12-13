@@ -48,8 +48,8 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 	// Health — works without a database.
 	mux.Handle("GET /healthz", chain(h.health, middleware.Logger, middleware.CORS(cfg.FrontendOrigin)))
 
-	// Uploaded workshop photos (1.2) are served from ./uploads.
-	mux.Handle("GET /uploads/", http.StripPrefix("/uploads/", http.FileServer(http.Dir("uploads"))))
+	// Uploaded workshop photos (1.2) are served only for public workshops.
+	mux.Handle("GET /uploads/{name}", chain(h.serveWorkshopPhoto, middleware.Logger, middleware.CORS(cfg.FrontendOrigin)))
 
 	// 1.4 Workshop Search — public buyer-facing endpoint.
 	mux.Handle("GET /api/workshops", chain(
