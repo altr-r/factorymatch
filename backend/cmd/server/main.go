@@ -21,6 +21,13 @@ func main() {
 		if err := db.Migrate(database); err != nil {
 			log.Fatalf("migrate: %v", err)
 		}
+		promoted, err := db.BootstrapInitialAdmin(database, cfg.InitialAdminEmail)
+		if err != nil {
+			log.Fatalf("initial admin bootstrap: %v", err)
+		}
+		if promoted {
+			log.Printf("promoted %s to initial admin", cfg.InitialAdminEmail)
+		}
 	} else {
 		log.Println("DATABASE_URL not set - running without a database (DB routes return 503)")
 	}
