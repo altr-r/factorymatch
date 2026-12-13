@@ -238,8 +238,7 @@ func (h *Handler) updateMilestone(w http.ResponseWriter, r *http.Request) {
 		}
 		if m.Status != before.Status {
 			if m.RequiresSampleApproval {
-				var sample models.Sample
-				err := tx.Where("order_id = ?", id).Order("created_at DESC, id DESC").First(&sample).Error
+				sample, err := latestOrderSample(tx, id)
 				if errors.Is(err, gorm.ErrRecordNotFound) {
 					return services.ErrMilestoneSample
 				}

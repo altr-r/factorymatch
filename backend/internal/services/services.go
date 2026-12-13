@@ -49,6 +49,7 @@ func SearchWorkshops(
 		Joins("JOIN users ON users.id = workshops.user_id").
 		Where("workshops.verified = ?", true).
 		Where("workshops.verification_status = ?", "approved").
+		Where("users.role = ?", models.RoleManufacturer).
 		Where("users.status = ?", models.StatusActive)
 
 	// Filter by manufacturing process (exact, case-insensitive).

@@ -73,7 +73,7 @@ func TestProductionMilestonesAPI(t *testing.T) {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
 		if u.ID != 0 {
-			token, e := auth.Issue(u.ID, string(u.Role), secret)
+			token, e := auth.Issue(u.ID, string(u.Role), u.TokenVersion, secret)
 			if e != nil {
 				t.Fatal(e)
 			}

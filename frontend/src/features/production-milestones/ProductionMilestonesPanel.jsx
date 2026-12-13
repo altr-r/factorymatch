@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { listOrders, listMilestones, saveMilestone } from './api.js'
+import { localDateTime } from '../../services/dates.js'
+import SampleApproval from './SampleApproval.jsx'
 
 const labels = { planned: 'Planned', 'in-progress': 'In progress', done: 'Done', overdue: 'Overdue' }
 const colors = { planned: 'bg-cloud text-muted', 'in-progress': 'bg-blue-50 text-brand-dark', done: 'bg-emerald-50 text-success', overdue: 'bg-amber-50 text-warning' }
@@ -11,15 +13,9 @@ function displayDate(value) {
   return value ? new Date(value).toLocaleString() : 'Not recorded'
 }
 
-function localDate(value) {
-  const date = new Date(value)
-  if (!value || Number.isNaN(date.getTime())) return ''
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
-}
-
 function MilestoneForm({ item, onSave, onCancel, pending }) {
   const [stage, setStage] = useState(item?.stage || '')
-  const [target, setTarget] = useState(localDate(item?.target_date))
+  const [target, setTarget] = useState(localDateTime(item?.target_date))
   const [status, setStatus] = useState(item?.status || 'planned')
   const [evidence, setEvidence] = useState(item?.evidence || '')
   const [sample, setSample] = useState(false)
@@ -38,7 +34,7 @@ function MilestoneForm({ item, onSave, onCancel, pending }) {
     const body = { evidence: evidence.trim() }
     if (!done) {
       if (!item || stage.trim() !== item.stage) body.stage = stage.trim()
-      if (!item || target !== localDate(item.target_date)) body.target_date = date.toISOString()
+      if (!item || target !== localDateTime(item.target_date)) body.target_date = date.toISOString()
     }
     if (item && status !== item.status) body.status = status
     if (!item) body.requires_sample_approval = sample
@@ -83,6 +79,7 @@ function Timeline({ order, user, options, scope, onRefreshOrders }) {
       {user.role === 'manufacturer' && !canWrite && <p className="rounded-lg bg-cloud p-3 text-sm text-muted">Editing requires both parties to confirm the order and its status to be in-production.</p>}
       {timeline.isPending ? <p role="status">Loading milestones…</p> : timeline.isError ? <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{timeline.error.message}</p> : <>
         <div className="rounded-xl bg-cloud p-4"><div className="flex flex-wrap justify-between gap-2 text-sm"><span className="font-medium">{completed} of {rows.length} stages completed</span><strong className="text-navy">{percent}%</strong></div><progress className="mt-2 h-3 w-full accent-brand" max={100} value={percent} aria-label="Production progress" /><p className="mt-1 text-xs text-muted">{rows.filter(m => m.effective_status === 'overdue').length} overdue · Progress counts stages, not effort.</p></div>
+        {rows.some((item) => item.requires_sample_approval) && <SampleApproval order={order} user={user} options={options} />}
         {canWrite && editor === null && <button className="btn btn-primary" type="button" onClick={() => openEditor('new')}>Add milestone</button>}
         {mutation.isSuccess && <p role="status" className="text-sm text-success">Milestone saved successfully.</p>}
         {mutation.isError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{mutation.error.message}</p>}
@@ -104,8 +101,8 @@ function Timeline({ order, user, options, scope, onRefreshOrders }) {
   )
 }
 
-export default function ProductionMilestonesPanel({ user, accessToken, baseUrl }) {
-  const [selected, setSelected] = useState('')
+export default function ProductionMilestonesPanel({ user, accessToken, baseUrl, initialOrder = '' }) {
+  const [selected, setSelected] = useState(initialOrder)
   const scope = `${baseUrl || import.meta.env.VITE_API_URL || ''}:${user.id}:${user.role}`
   const options = { accessToken, baseUrl }
   const orders = useQuery({ queryKey: ['production-orders', scope], queryFn: ({ signal }) => listOrders({ ...options, signal }), retry: false })
@@ -115,6 +112,7 @@ export default function ProductionMilestonesPanel({ user, accessToken, baseUrl }
     <section className="rounded-2xl border border-line bg-white p-5"><div className="flex flex-wrap items-end gap-3"><label className="min-w-0 flex-1 text-sm font-medium">Manufacturing order<select className={inputClass} value={selected} disabled={orders.isPending || orders.isError} onChange={e => setSelected(e.target.value)}><option value="">Select an order</option>{!orders.isError && orders.data?.map(o => <option value={o.id} key={o.id}>Order #{o.id} · {o.status}</option>)}</select></label><button className={buttonClass} type="button" disabled={orders.isFetching} onClick={() => orders.refetch()}>Refresh orders</button></div>
       {orders.isPending && <p role="status" className="mt-3 text-sm text-muted">Loading orders…</p>}{orders.isError && <p role="alert" className="mt-3 text-red-700">{orders.error.message}</p>}{orders.isSuccess && orders.data.length === 0 && <p className="mt-3 text-sm text-muted">No manufacturing orders available.</p>}
     </section>
+    {orders.isSuccess && selected && !order && <p role="alert" className="text-sm text-red-800">That order is unavailable to your account.</p>}
     {!orders.isError && order && <Timeline key={order.id} order={order} user={user} options={options} scope={scope} onRefreshOrders={orders.refetch} />}
   </div>
 }

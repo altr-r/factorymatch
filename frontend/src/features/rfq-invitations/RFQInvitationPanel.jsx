@@ -3,32 +3,29 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   createRFQInvitations,
   getBuyerRFQInvitations,
-  getCurrentUser,
   getRFQMatches,
 } from '../../services/api.js'
+import { getShortlistRecipients, shortlistRecipientsKey } from '../shortlist/useShortlist.js'
 
-export default function RFQInvitationPanel({ rfqId }) {
+export default function RFQInvitationPanel({ rfqId, buyerId }) {
   const queryClient = useQueryClient()
   const [districtInput, setDistrictInput] = useState('')
   const [district, setDistrict] = useState('')
   const [selectedIds, setSelectedIds] = useState([])
+  const [selectedShortlist, setSelectedShortlist] = useState([])
   const [mutationError, setMutationError] = useState('')
-  const identityQuery = useQuery({
-    queryKey: ['current-user'],
-    queryFn: getCurrentUser,
-    refetchOnMount: 'always',
+  const shortlistQuery = useQuery({
+    queryKey: shortlistRecipientsKey(buyerId),
+    queryFn: ({ signal }) => getShortlistRecipients(signal),
   })
-  const isBuyer = identityQuery.data?.role === 'buyer'
-  const buyerId = identityQuery.data?.id
   const matchesQuery = useQuery({
     queryKey: ['rfq-matches', buyerId, rfqId, district],
     queryFn: () => getRFQMatches(rfqId, district),
-    enabled: isBuyer && Boolean(buyerId) && Boolean(rfqId),
+    refetchInterval: 30_000,
   })
   const invitationsQuery = useQuery({
     queryKey: ['buyer-rfq-invitations', buyerId, rfqId],
     queryFn: () => getBuyerRFQInvitations(rfqId),
-    enabled: isBuyer && Boolean(buyerId) && Boolean(rfqId),
   })
   const invitedIds = useMemo(
     () => new Set((invitationsQuery.data || []).map((invitation) => invitation.workshop_id)),
@@ -36,33 +33,32 @@ export default function RFQInvitationPanel({ rfqId }) {
   )
 
   const invitationMutation = useMutation({
-    mutationFn: () => createRFQInvitations(rfqId, selectedIds, district),
+    mutationFn: () => createRFQInvitations(rfqId, selectedIds, district, selectedShortlist),
     onSuccess: async () => {
       setSelectedIds([])
+      setSelectedShortlist([])
       setMutationError('')
       await queryClient.invalidateQueries({ queryKey: ['buyer-rfq-invitations', buyerId, rfqId] })
       await queryClient.invalidateQueries({ queryKey: ['rfq-matches', buyerId, rfqId] })
+      await queryClient.invalidateQueries({ queryKey: shortlistRecipientsKey(buyerId) })
     },
     onError: async (error) => {
       setMutationError(error.message)
       await queryClient.invalidateQueries({ queryKey: ['buyer-rfq-invitations', buyerId, rfqId] })
       await queryClient.invalidateQueries({ queryKey: ['rfq-matches', buyerId, rfqId] })
+      await queryClient.invalidateQueries({ queryKey: shortlistRecipientsKey(buyerId) })
       const freshInvitations = queryClient.getQueryData(['buyer-rfq-invitations', buyerId, rfqId]) || []
       const freshInvitedIds = new Set(freshInvitations.map((invitation) => invitation.workshop_id))
       setSelectedIds((current) => current.filter((id) => !freshInvitedIds.has(id)))
+      const saved = queryClient.getQueryData(shortlistRecipientsKey(buyerId)) || []
+      setSelectedShortlist((current) => current.filter((id) => !freshInvitedIds.has(id) && saved.some((item) => item.workshop_id === id)))
     },
   })
 
-  if (identityQuery.isPending) {
-    return <p className="mt-6 text-muted" role="status">Loading invitation access…</p>
-  }
-  if (identityQuery.isError) {
-    return <p className="mt-6 rounded-xl border border-line bg-white p-4 text-muted" role="alert">{identityQuery.error.message}</p>
-  }
-  if (!isBuyer) return null
-
-  function toggleWorkshop(workshopId) {
-    setSelectedIds((current) => current.includes(workshopId)
+  const canInvite = matchesQuery.data?.can_invite && invitationsQuery.isSuccess
+  const selectedCount = selectedIds.length + selectedShortlist.length
+  function toggleWorkshop(workshopId, update) {
+    update((current) => current.includes(workshopId)
       ? current.filter((id) => id !== workshopId)
       : [...current, workshopId])
   }
@@ -74,6 +70,22 @@ export default function RFQInvitationPanel({ rfqId }) {
         <h2 id="rfq-matches-title" className="mt-2 text-2xl font-semibold text-navy">Matching workshops and invitations</h2>
         <p className="mt-2 text-sm text-muted">Matches use the RFQ’s process and material and only include approved workshops. Add a location filter to narrow the results.</p>
       </div>
+
+      <fieldset className="mt-5 space-y-3 rounded-xl border border-line p-4">
+        <legend className="px-1 font-semibold text-navy">Invite from your shortlist</legend>
+        {shortlistQuery.isPending && <p role="status">Loading shortlist…</p>}
+        {shortlistQuery.isError && <p role="alert" className="text-sm text-red-800">{shortlistQuery.error.message}</p>}
+        {shortlistQuery.data?.length === 0 && <p className="text-sm text-muted">Your shortlist is empty.</p>}
+        {shortlistQuery.data?.map((workshop) => (
+          <label key={workshop.workshop_id} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="h-4 w-4 accent-brand"
+              checked={selectedShortlist.includes(workshop.workshop_id)}
+              disabled={!canInvite || invitedIds.has(workshop.workshop_id) || selectedIds.includes(workshop.workshop_id) || invitationMutation.isPending}
+              onChange={() => toggleWorkshop(workshop.workshop_id, setSelectedShortlist)} />
+            {workshop.name}{invitedIds.has(workshop.workshop_id) && ' · Already invited'}
+          </label>
+        ))}
+      </fieldset>
 
       <form
         className="mt-5 flex flex-wrap items-end gap-3"
@@ -115,8 +127,8 @@ export default function RFQInvitationPanel({ rfqId }) {
                       className="mt-1 h-4 w-4 accent-brand"
                       type="checkbox"
                       checked={checked}
-                      disabled={invited || !matchesQuery.data.can_invite || !invitationsQuery.isSuccess}
-                      onChange={() => toggleWorkshop(workshop.id)}
+                      disabled={invited || !canInvite || selectedShortlist.includes(workshop.id) || invitationMutation.isPending}
+                      onChange={() => toggleWorkshop(workshop.id, setSelectedIds)}
                     />
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center justify-between gap-2">
@@ -150,10 +162,10 @@ export default function RFQInvitationPanel({ rfqId }) {
           <button
             className="btn btn-primary mt-4"
             type="button"
-            disabled={!matchesQuery.data.can_invite || !invitationsQuery.isSuccess || selectedIds.length === 0 || invitationMutation.isPending}
+            disabled={!canInvite || selectedCount === 0 || invitationMutation.isPending}
             onClick={() => invitationMutation.mutate()}
           >
-            {invitationMutation.isPending ? 'Sending invitations…' : `Invite selected workshops (${selectedIds.length})`}
+            {invitationMutation.isPending ? 'Sending invitations…' : `Invite selected workshops (${selectedCount})`}
           </button>
           {invitationMutation.isSuccess && <p className="mt-3 text-sm text-success" role="status">Invitations sent.</p>}
         </>

@@ -35,6 +35,7 @@ type User struct {
 	PasswordHash string        `json:"-"`
 	Role         Role          `json:"role"`
 	Status       AccountStatus `json:"status"`
+	TokenVersion int           `gorm:"default:0" json:"-"`
 	CreatedAt    time.Time     `json:"created_at"`
 	UpdatedAt    time.Time     `json:"updated_at"`
 }
@@ -207,6 +208,17 @@ type Quotation struct {
 	Version      int       `json:"version"`
 	Withdrawn    bool      `json:"withdrawn"`
 	CreatedAt    time.Time `json:"created_at"`
+}
+
+// SupplierAward is the immutable 3.4 decision. An RFQ can have only one award.
+// Order creation belongs to 3.5 and should reference this selected quotation.
+type SupplierAward struct {
+	ID          uint      `gorm:"primaryKey" json:"id"`
+	RFQID       uint      `gorm:"not null;uniqueIndex" json:"rfq_id"`
+	QuotationID uint      `gorm:"not null;index" json:"quotation_id"`
+	WorkshopID  uint      `gorm:"not null;index" json:"workshop_id"`
+	BuyerID     uint      `gorm:"not null;index" json:"buyer_id"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 
 // ManufacturingOrder is a 3.5 order generated from an awarded quotation.

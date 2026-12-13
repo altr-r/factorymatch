@@ -13,7 +13,9 @@ Writes require both `buyer_confirmed` and `workshop_confirmed` and `status=in-pr
 
 ## Integration contracts and limitations
 
-The existing `ManufacturingOrder`, `Sample` and `Milestone` models are reused. GORM AutoMigrate adds `requires_sample_approval` to milestones (default false). No order generation, sample approval workflow, delivery workflow or shared auth changes are included. Feature 3.5 must set both confirmation flags and the agreed in-production status. Feature 4.1 must supply the authoritative sample-requirement rule (the current schema has no order-level requirement flag). For now manufacturers specify whether a stage needs approval at creation; such stages cannot advance unless the latest sample for the order is approved. This is not an independently authoritative determination of which stages need samples. Confirm requirement semantics with the Feature 4.1 owner. Relevant order lifecycle/sample writes must acquire the same manufacturing order row lock before changing state, as 4.2 does; cross-feature concurrency must be checked after integration. Frontend authentication is still a shared dependency.
+GORM adds `requires_sample_approval` with a default of false. The assigned manufacturer selects that requirement when creating a milestone. A gated stage can advance once the most recent sample for the order is approved.
+
+The order participants can read the latest sample with `GET /api/orders/{id}/samples`. The manufacturer submits measurements and optional notes with `POST` on the same path. The buyer approves or rejects the latest submitted sample with `PATCH /api/orders/{id}/samples/{sampleId}`. Order confirmation, sample writes, and milestone writes lock the order row to serialize lifecycle changes.
 
 ## Testing
 

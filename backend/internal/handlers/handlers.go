@@ -10,6 +10,7 @@ import (
 	"factorymatch/internal/config"
 	"factorymatch/internal/middleware"
 	"factorymatch/internal/models"
+	"factorymatch/internal/services"
 )
 
 // Handler carries the shared dependencies for all endpoints.
@@ -17,11 +18,15 @@ type Handler struct {
 	DB             *gorm.DB // nil when DATABASE_URL is not set
 	JWTSecret      string
 	drawingStorage drawingStorage
+	AwardMailer    services.AwardMailer
 }
 
 // RegisterRoutes mounts every route on mux.
 func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 	h := &Handler{DB: db, JWTSecret: cfg.JWTSecret}
+	if cfg.ResendAPIKey != "" && cfg.ResendFromEmail != "" {
+		h.AwardMailer = services.NewResendMailer(cfg.ResendAPIKey, cfg.ResendFromEmail, cfg.ResendTestTo)
+	}
 	if storage, err := cloudinary.New(cloudinary.Config{
 		CloudName: cfg.CloudinaryCloudName,
 		APIKey:    cfg.CloudinaryAPIKey,
@@ -29,10 +34,13 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 	}); err == nil {
 		h.drawingStorage = storage
 	}
+	h.registerRoutes(mux, cfg)
+}
 
+func (h *Handler) registerRoutes(mux *http.ServeMux, cfg config.Config) {
 	// Middleware helpers.
 	authed := func(roles ...models.Role) func(http.Handler) http.Handler {
-		auth := middleware.Auth(db, cfg.JWTSecret)
+		auth := middleware.Auth(h.DB, h.JWTSecret)
 		return func(next http.Handler) http.Handler {
 			return auth(middleware.RequireRole(roles...)(next))
 		}
@@ -61,7 +69,7 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 	// C.1 Registration and Login.
 	mux.Handle("POST /api/auth/register", chain(h.register, middleware.Logger, middleware.CORS(cfg.FrontendOrigin)))
 	mux.Handle("POST /api/auth/login", chain(h.login, middleware.Logger, middleware.CORS(cfg.FrontendOrigin)))
-	mux.Handle("POST /api/auth/logout", chain(h.logout, middleware.Logger, middleware.CORS(cfg.FrontendOrigin)))
+	mux.Handle("POST /api/auth/logout", chain(h.logout, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed()))
 	mux.Handle("GET /api/auth/me", chain(h.me, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed()))
 	mux.Handle("GET /api/auth/me/status", chain(h.meStatus, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed()))
 
@@ -191,12 +199,21 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 	})))
 
 	// 2.5 RFQ Status and Deadline Management (buyer owning the RFQ).
+	mux.Handle("GET /api/buyer/rfqs/{id}", chain(h.getBuyerRFQ, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
 	mux.Handle("GET /api/rfqs/{id}/status", chain(h.getRFQStatus, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
 	mux.Handle("PATCH /api/rfqs/{id}/close", chain(h.closeRFQ, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
 	mux.Handle("PATCH /api/rfqs/{id}/cancel", chain(h.cancelRFQ, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
 
 	// 3.3 Side-by-Side Quotation Comparison (buyer owning the RFQ only).
 	mux.Handle("GET /api/rfqs/{id}/quotations/compare", chain(h.compareQuotations, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	mux.Handle("GET /api/manufacturer/invitations/{id}/quotation", chain(h.getInvitationQuotation, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+	mux.Handle("POST /api/manufacturer/invitations/{id}/quotation", chain(h.submitInvitationQuotation, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+	mux.Handle("GET /api/rfqs/{id}/award", chain(h.getSupplierAward, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
+	mux.Handle("POST /api/rfqs/{id}/award", chain(h.createSupplierAward, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	mux.Handle("PATCH /api/orders/{id}/confirm", chain(h.confirmManufacturingOrder, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
+	mux.Handle("GET /api/orders/{id}/samples", chain(h.getLatestOrderSample, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
+	mux.Handle("POST /api/orders/{id}/samples", chain(h.submitOrderSample, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+	mux.Handle("PATCH /api/orders/{id}/samples/{sampleId}", chain(h.reviewOrderSample, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
 	// 4.2 Production Milestone Tracking (order participants; manufacturer writes).
 	mux.Handle("GET /api/production/orders", chain(h.listProductionOrders, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
 	mux.Handle("GET /api/orders/{id}/milestones", chain(h.listMilestones, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))

@@ -5,6 +5,7 @@ import {
   respondToRFQInvitation,
 } from '../../services/api.js'
 import ManufacturerClarificationsPanel from '../rfq-clarifications/ManufacturerClarificationsPanel.jsx'
+import InvitationQuotation from './InvitationQuotation.jsx'
 
 export default function ManufacturerInvitationsPage() {
   const queryClient = useQueryClient()
@@ -91,6 +92,7 @@ export default function ManufacturerInvitationsPage() {
             {invitation.status === 'pending' && !canRespond && (
               <p className="mt-4 text-sm text-muted">The RFQ response window is closed.</p>
             )}
+            {invitation.status === 'accepted' && <InvitationQuotation invitation={invitation} manufacturerId={manufacturerId} />}
             <ManufacturerClarificationsPanel invitationId={invitation.id} manufacturerId={manufacturerId} />
             </article>
           )

@@ -71,7 +71,7 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not create account")
 		return
 	}
-	token, err := auth.Issue(user.ID, string(user.Role), h.JWTSecret)
+	token, err := auth.Issue(user.ID, string(user.Role), user.TokenVersion, h.JWTSecret)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not issue token")
 		return
@@ -111,7 +111,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "account is not active")
 		return
 	}
-	token, err := auth.Issue(user.ID, string(user.Role), h.JWTSecret)
+	token, err := auth.Issue(user.ID, string(user.Role), user.TokenVersion, h.JWTSecret)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not issue token")
 		return
@@ -119,9 +119,27 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, authResponse{Token: token, User: user})
 }
 
-// logout is a no-op for stateless JWTs: the client drops the token.
+// logout revokes every token issued to the signed-in user so far.
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"status": "signed out — discard the token client-side"})
+	if !h.requireDB(w) {
+		return
+	}
+	user, ok := currentUser(w, r)
+	if !ok {
+		return
+	}
+	result := h.DB.Model(&models.User{}).
+		Where("id = ?", user.ID).
+		UpdateColumn("token_version", gorm.Expr("token_version + 1"))
+	if result.Error != nil {
+		writeError(w, http.StatusInternalServerError, "could not sign out")
+		return
+	}
+	if result.RowsAffected == 0 {
+		writeError(w, http.StatusUnauthorized, "user not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "signed out"})
 }
 
 // me returns the signed-in user's account.

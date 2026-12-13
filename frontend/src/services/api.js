@@ -1,112 +1,156 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080'
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
 
-async function request(path, { method = 'GET', body } = {}) {
-  const headers = {}
-  const token = localStorage.getItem('token')
-  if (token) headers.Authorization = `Bearer ${token}`
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+export async function request(path, { method = "GET", body, auth = true, accessToken, baseUrl = API_BASE_URL, signal } = {}) {
+  const headers = {};
+  const token = auth ? accessToken ?? localStorage.getItem("token") : null;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-  if (response.status === 204) return null
+  let response;
+  try {
+    response = await fetch(`${baseUrl.replace(/\/$/, "")}${path}`, {
+      method,
+      signal,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    throw new Error(
+      "Could not reach the FactoryMatch server. Check that the backend is running and try again.",
+      { cause: error },
+    );
+  }
+  if (response.status === 204) return null;
 
-  const text = await response.text()
-  let payload = null
+  const text = await response.text();
+  let payload = null;
   if (text) {
     try {
-      payload = JSON.parse(text)
+      payload = JSON.parse(text);
     } catch {
-      payload = null
+      payload = null;
     }
   }
   if (!response.ok) {
-    const error = new Error(payload?.error || `Request failed (${response.status})`)
-    error.status = response.status
-    throw error
+    const error = new Error(
+      payload?.error || `Request failed (${response.status})`,
+    );
+    error.status = response.status;
+    throw error;
   }
-  return payload
+  return payload;
 }
 
 export function getMyWorkshop() {
-  return request('/api/manufacturer/workshop')
+  return request("/api/manufacturer/workshop");
 }
 
 export function listCapabilities(workshopId) {
-  return request(`/api/workshops/${workshopId}/capabilities`)
+  return request(`/api/workshops/${workshopId}/capabilities`);
 }
 
 export function createCapability(workshopId, capability) {
   return request(`/api/workshops/${workshopId}/capabilities`, {
-    method: 'POST',
+    method: "POST",
     body: capability,
-  })
+  });
 }
 
 export function updateCapability(workshopId, capabilityId, capability) {
   return request(`/api/workshops/${workshopId}/capabilities/${capabilityId}`, {
-    method: 'PUT',
+    method: "PUT",
     body: capability,
-  })
+  });
 }
 
 export function deleteCapability(workshopId, capabilityId) {
   return request(`/api/workshops/${workshopId}/capabilities/${capabilityId}`, {
-    method: 'DELETE',
-  })
+    method: "DELETE",
+  });
+}
+
+export function login(email, password) {
+  return request("/api/auth/login", {
+    method: "POST",
+    body: { email, password },
+    auth: false,
+  });
+}
+
+export function register({ name, email, password, role }) {
+  return request("/api/auth/register", {
+    method: "POST",
+    body: { name, email, password, role },
+    auth: false,
+  });
+}
+
+export function logout() {
+  return request("/api/auth/logout", { method: "POST" });
 }
 
 export function getCurrentUser() {
-  return request('/api/auth/me')
+  return request("/api/auth/me");
 }
 
-export function getRFQMatches(rfqId, district = '') {
-  const query = district ? `?district=${encodeURIComponent(district)}` : ''
-  return request(`/api/buyer/rfqs/${rfqId}/matches${query}`)
+export function getAccountStatus() {
+  return request("/api/auth/me/status");
+}
+
+export function getRFQMatches(rfqId, district = "") {
+  const query = district ? `?district=${encodeURIComponent(district)}` : "";
+  return request(`/api/buyer/rfqs/${rfqId}/matches${query}`);
 }
 
 export function getBuyerRFQInvitations(rfqId) {
-  return request(`/api/buyer/rfqs/${rfqId}/invitations`)
+  return request(`/api/buyer/rfqs/${rfqId}/invitations`);
 }
 
-export function createRFQInvitations(rfqId, workshopIds, district = '') {
+export function createRFQInvitations(rfqId, workshopIds, district = "", shortlistedWorkshopIds = []) {
   return request(`/api/buyer/rfqs/${rfqId}/invitations`, {
-    method: 'POST',
-    body: { workshop_ids: workshopIds, district },
-  })
+    method: "POST",
+    body: { workshop_ids: workshopIds, shortlisted_workshop_ids: shortlistedWorkshopIds, district },
+  });
 }
 
 export function listManufacturerInvitations() {
-  return request('/api/manufacturer/invitations')
+  return request("/api/manufacturer/invitations");
 }
 
 export function respondToRFQInvitation(invitationId, status) {
   return request(`/api/manufacturer/invitations/${invitationId}`, {
-    method: 'PATCH',
+    method: "PATCH",
     body: { status },
-  })
+  });
 }
 
 export function getBuyerRFQClarifications(rfqId) {
-  return request(`/api/buyer/rfqs/${rfqId}/clarifications`)
+  return request(`/api/buyer/rfqs/${rfqId}/clarifications`);
 }
 
 export function createBuyerRFQClarification(rfqId, invitationId, message) {
-  return request(`/api/buyer/rfqs/${rfqId}/invitations/${invitationId}/clarifications`, {
-    method: 'POST',
-    body: { message },
-  })
+  return request(
+    `/api/buyer/rfqs/${rfqId}/invitations/${invitationId}/clarifications`,
+    {
+      method: "POST",
+      body: { message },
+    },
+  );
 }
 
 export function getManufacturerClarificationThread(invitationId) {
-  return request(`/api/manufacturer/invitations/${invitationId}/clarifications`)
+  return request(
+    `/api/manufacturer/invitations/${invitationId}/clarifications`,
+  );
 }
 
 export function createManufacturerClarification(invitationId, message) {
-  return request(`/api/manufacturer/invitations/${invitationId}/clarifications`, {
-    method: 'POST',
-    body: { message },
-  })
+  return request(
+    `/api/manufacturer/invitations/${invitationId}/clarifications`,
+    {
+      method: "POST",
+      body: { message },
+    },
+  );
 }

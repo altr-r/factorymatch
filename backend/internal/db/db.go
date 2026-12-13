@@ -32,6 +32,7 @@ func Migrate(db *gorm.DB) error {
 		&models.RFQInvitation{},
 		&models.Clarification{},
 		&models.Quotation{},
+		&models.SupplierAward{},
 		&models.ManufacturingOrder{},
 		&models.Sample{},
 		&models.Milestone{},

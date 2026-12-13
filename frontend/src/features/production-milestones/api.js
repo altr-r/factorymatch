@@ -1,16 +1,4 @@
-async function request(path, { accessToken, baseUrl = import.meta.env.VITE_API_URL, method = 'GET', body, signal }) {
-  if (!accessToken) throw new Error('Sign in to continue.')
-  if (!baseUrl) throw new Error('VITE_API_URL is not configured.')
-  const response = await fetch(`${baseUrl.replace(/\/$/, '')}${path}`, {
-    method, signal,
-    headers: { Authorization: `Bearer ${accessToken}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-  const data = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(data?.error || `Request failed (${response.status}).`)
-  if (data === null) throw new Error('Unexpected empty response.')
-  return data
-}
+import { request } from '../../services/api.js'
 
 function id(value) {
   if (!/^[1-9]\d*$/.test(String(value))) throw new Error('Invalid record ID.')
