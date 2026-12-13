@@ -243,15 +243,16 @@ type Sample struct {
 
 // Milestone is a 4.2 planned production stage.
 type Milestone struct {
-	ID         uint       `gorm:"primaryKey" json:"id"`
-	OrderID    uint       `gorm:"index" json:"order_id"`
-	Stage      string     `json:"stage"` // e.g. material preparation, fabrication, finishing
-	TargetDate time.Time  `json:"target_date"`
-	ActualDate *time.Time `json:"actual_date"`
-	Status     string     `json:"status"` // planned, in-progress, done, overdue
-	Evidence   string     `json:"evidence"`
-	CreatedAt  time.Time  `json:"created_at"`
-	UpdatedAt  time.Time  `json:"updated_at"`
+	ID                     uint       `gorm:"primaryKey" json:"id"`
+	OrderID                uint       `gorm:"index" json:"order_id"`
+	Stage                  string     `json:"stage"` // e.g. material preparation, fabrication, finishing
+	TargetDate             time.Time  `json:"target_date"`
+	ActualDate             *time.Time `json:"actual_date"`
+	Status                 string     `json:"status"` // planned, in-progress, done, overdue
+	Evidence               string     `json:"evidence"`
+	CreatedAt              time.Time  `json:"created_at"`
+	UpdatedAt              time.Time  `json:"updated_at"`
+	RequiresSampleApproval bool       `gorm:"not null;default:false" json:"requires_sample_approval"`
 }
 
 // Inspection is a 4.3 quality inspection record.
