@@ -29,14 +29,21 @@ export const routeRegistry = [
     icon: Gauge, feature: 'C.1', status: 'ready', nav: false, shell: 'auth',
     owner: 'Arafat Rahman Siam',
     description: 'Sign in with the account created for your buyer, manufacturer, or admin role.',
-    nextStep: 'Wire AuthContext to POST /api/auth/login and restore the session with GET /api/auth/me.',
+    nextStep: 'Sign in with a buyer, manufacturer, or admin account. Your session is restored on refresh.',
   },
   {
     id: 'register', path: '/register', label: 'Create account', group: 'Account', roles: [],
     icon: Users, feature: 'C.1', status: 'ready', nav: false, shell: 'auth',
     owner: 'Arafat Rahman Siam',
     description: 'Create a buyer or manufacturer account. Admin accounts are created by FactoryMatch.',
-    nextStep: 'Wire the form to POST /api/auth/register, then route by the returned role.',
+    nextStep: 'Create a buyer or manufacturer account, then continue to your role workspace.',
+  },
+  {
+    id: 'account', path: '/account', label: 'Account status', group: 'Account', roles: ['buyer', 'manufacturer', 'admin'],
+    icon: Gauge, feature: 'C.1', status: 'ready', nav: false, shell: 'app',
+    owner: 'Arafat Rahman Siam',
+    description: 'Check the registration details and current status for your FactoryMatch account.',
+    nextStep: 'Review your account role and status.',
   },
   {
     id: 'search', path: '/search', label: 'Search workshops', group: 'Discover', roles: [],
@@ -85,7 +92,7 @@ export const routeRegistry = [
     icon: ClipboardList, feature: '2.3 / 2.4 / 2.5', status: 'partial', nav: false, shell: 'app',
     owner: 'Unassigned',
     description: 'Review capability matches, workshop invitations, clarification conversations, and RFQ status.',
-    nextStep: 'Wire frontend sign-in/session restoration, then connect technical drawing upload and buyer RFQ history. Matching and clarification panels are API-wired but not reachable through normal sign-in yet.',
+    nextStep: 'Connect technical drawing upload and buyer RFQ history. Matching and clarification panels are API-wired.',
   },
   {
     id: 'quotations', path: '/quotations', label: 'Quotations', group: 'Buyer', roles: ['buyer'],
@@ -127,14 +134,14 @@ export const routeRegistry = [
     icon: MailOpen, feature: '2.3 / 2.4', status: 'ready', nav: true, shell: 'app',
     owner: 'Unassigned',
     description: 'Review RFQs, respond to invitations, and discuss requirements with each buyer.',
-    nextStep: 'Backend ready; frontend partial until sign-in/session restoration is wired. Then accept or decline invitations and use each private clarification thread.',
+    nextStep: 'Accept or decline invitations and use each private clarification thread.',
   },
   {
     id: 'capabilities', path: '/capabilities', label: 'Capabilities', group: 'Manufacturer', roles: ['manufacturer'],
     icon: Settings2, feature: '1.3', status: 'ready', nav: true, shell: 'app',
     owner: 'Ziaur Rahman Zia',
     description: 'List supported processes, materials, machines, dimensions, minimum quantities, and lead times.',
-    nextStep: 'Backend ready; frontend partial until sign-in/session restoration is wired. Then keep capability records current for buyer matching.',
+    nextStep: 'Keep capability records current for buyer matching.',
   },
   {
     id: 'production', path: '/production', label: 'Production', group: 'Manufacturer', roles: ['manufacturer'],
@@ -175,4 +182,25 @@ export const statusCopy = {
   ready: 'Backend ready',
   partial: 'Backend partial',
   planned: 'Backend planned',
+}
+
+export const roleHomePaths = {
+  buyer: '/buyer',
+  manufacturer: '/manufacturer',
+  admin: '/admin',
+}
+
+export function roleHomePath(role) {
+  return roleHomePaths[role] || '/'
+}
+
+export function routeAllowsRole(pathname, role) {
+  const route = routeRegistry.find((candidate) => {
+    const pattern = candidate.path.split('/').filter(Boolean)
+    const parts = pathname.split('/').filter(Boolean)
+    return pattern.length === parts.length
+      && pattern.every((part, index) => part.startsWith(':') || part === parts[index])
+  })
+  if (!route) return false
+  return route.roles.length === 0 || route.roles.includes(role)
 }

@@ -1,20 +1,107 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AuthContext } from './auth-context.js'
+import {
+  getCurrentUser,
+  login as loginRequest,
+  logout as logoutRequest,
+  register as registerRequest,
+} from '../services/api.js'
 
-// TODO: user state, login / register / logout, token in localStorage,
-// restore the session on load (getMe). Until then this provider only fixes
-// the value shape the rest of the app will consume.
-export function AuthProvider({ children }) {
-  const value = {
-    user: null,
-    loading: false,
-    login: async () => {
-      throw new Error('Auth is not implemented yet')
-    },
-    register: async () => {
-      throw new Error('Auth is not implemented yet')
-    },
-    logout: () => {},
+const TOKEN_KEY = 'token'
+
+function readStoredToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null
   }
+}
+
+function storeToken(token) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token)
+    else localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // Session state still works for this page load if storage is unavailable.
+  }
+}
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null)
+  const [token, setToken] = useState(readStoredToken)
+  const [loading, setLoading] = useState(() => Boolean(readStoredToken()))
+
+  const clearSession = useCallback(() => {
+    storeToken(null)
+    setToken(null)
+    setUser(null)
+  }, [])
+
+  const establishSession = useCallback(({ user: nextUser, token: nextToken }) => {
+    storeToken(nextToken)
+    setToken(nextToken)
+    setUser(nextUser)
+    setLoading(false)
+    return nextUser
+  }, [])
+
+  useEffect(() => {
+    const storedToken = readStoredToken()
+    if (!storedToken) return undefined
+
+    let cancelled = false
+    getCurrentUser()
+      .then((currentUser) => {
+        if (cancelled) return
+        if (currentUser.status !== 'active') {
+          clearSession()
+          return
+        }
+        setToken(storedToken)
+        setUser(currentUser)
+      })
+      .catch(() => {
+        if (!cancelled) clearSession()
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [clearSession])
+
+  const login = useCallback(async (email, password) => {
+    const session = await loginRequest(email, password)
+    return establishSession(session)
+  }, [establishSession])
+
+  const register = useCallback(async (details) => {
+    const session = await registerRequest(details)
+    return establishSession(session)
+  }, [establishSession])
+
+  const logout = useCallback(async () => {
+    try {
+      if (readStoredToken()) await logoutRequest()
+    } catch {
+      // Local sign-out must still complete if the token is already invalid
+      // or the server cannot be reached.
+    } finally {
+      clearSession()
+      setLoading(false)
+    }
+  }, [clearSession])
+
+  const value = useMemo(() => ({
+    user,
+    token,
+    loading,
+    login,
+    register,
+    logout,
+  }), [user, token, loading, login, register, logout])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

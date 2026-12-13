@@ -64,7 +64,8 @@ a { color: inherit; }
 .btn-primary { background: var(--color-brand); color: #fff; border: 1px solid var(--color-brand); }
 .btn-secondary { background: #fff; color: var(--color-navy); border: 1px solid var(--color-line); }
 .btn-light { background: #fff; color: var(--color-navy); border: 1px solid #fff; }
-.btn[aria-disabled="true"] { cursor: not-allowed; opacity: 0.55; }
+.btn[aria-disabled="true"], .btn:disabled { cursor: not-allowed; opacity: 0.55; }
+.btn:disabled:active { transform: none; }
 
 .text-link {
   display: inline-flex;
@@ -90,6 +91,11 @@ a { color: inherit; }
   transition: background-color 150ms ease, color 150ms ease, transform 150ms var(--ease-out-ui);
 }
 .nav-link:active { transform: scale(0.98); }
+
+.auth-choice {
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms var(--ease-out-ui);
+}
+.auth-choice:active { transform: scale(0.98); }
 
 :focus-visible {
   outline: 2px solid var(--color-brand);
@@ -155,8 +161,8 @@ a { color: inherit; }
   .hero-enter, .hero-enter-delay, .hero-enter-delay-2, .product-enter, .pipeline-fill {
     animation: none;
   }
-  .btn, .text-link, .text-link svg, .linked-card, .nav-link, .drawer {
+  .btn, .text-link, .text-link svg, .linked-card, .nav-link, .auth-choice, .drawer {
     transition-property: background-color, border-color, color, opacity;
   }
-  .btn:active, .text-link:active, .linked-card:active, .nav-link:active { transform: none; }
+  .btn:active, .text-link:active, .linked-card:active, .nav-link:active, .auth-choice:active { transform: none; }
 }

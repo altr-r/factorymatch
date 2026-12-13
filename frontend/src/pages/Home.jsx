@@ -11,8 +11,9 @@ import {
   Wrench,
 } from 'lucide-react'
 import { Link } from 'react-router'
-import { routeRegistry } from '../routes/registry.js'
+import { roleHomePath, routeRegistry } from '../routes/registry.js'
 import { StatusPill } from '../components/PageShell.jsx'
+import { useAuth } from '../context/useAuth.js'
 
 const workflow = [
   {
@@ -154,14 +155,16 @@ function ProductPreview() {
 }
 
 export default function Home() {
+  const { user, loading } = useAuth()
   const visibleStatusRoutes = routeRegistry.filter((route) => route.nav)
+  const dashboardPath = user ? roleHomePath(user.role) : '/login'
 
   return (
     <div className="bg-cloud">
       <a className="skip-link" href="#main-content">Skip to content</a>
       <header className="border-b border-line bg-white">
         <div className="wrap flex h-[72px] items-center justify-between gap-4">
-          <Link to="/" className="nav-link flex min-h-11 items-center gap-2.5 rounded-lg font-bold text-navy" aria-label="FactoryMatch home">
+          <Link to={user ? dashboardPath : '/'} className="nav-link flex min-h-11 items-center gap-2.5 rounded-lg font-bold text-navy" aria-label={user ? 'FactoryMatch dashboard' : 'FactoryMatch home'}>
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-navy text-white">
               <Factory className="h-5 w-5" aria-hidden="true" />
             </span>
@@ -173,7 +176,15 @@ export default function Home() {
             <a href="#status" className="nav-link flex min-h-11 items-center rounded-md hover:text-navy">Build status</a>
           </nav>
           <div className="flex items-center gap-2">
-            <Link to="/login" className="btn btn-secondary hidden sm:inline-flex">Sign in</Link>
+            {loading ? (
+              <span className="hidden min-h-11 items-center px-3 text-sm font-medium text-muted sm:inline-flex" role="status">
+                Restoring session
+              </span>
+            ) : user ? (
+              <Link to={dashboardPath} className="btn btn-secondary hidden sm:inline-flex">Open dashboard</Link>
+            ) : (
+              <Link to="/login" className="btn btn-secondary hidden sm:inline-flex">Sign in</Link>
+            )}
             <Link to="/search" className="btn btn-primary px-4 sm:px-5">Search workshops</Link>
           </div>
         </div>
@@ -194,7 +205,11 @@ export default function Home() {
                 Search workshops
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-              <Link to="/register" className="btn btn-secondary">Create account</Link>
+              {user ? (
+                <Link to={dashboardPath} className="btn btn-secondary">Open dashboard</Link>
+              ) : (
+                <Link to="/register" className="btn btn-secondary">Create account</Link>
+              )}
             </div>
           </div>
           <ProductPreview />

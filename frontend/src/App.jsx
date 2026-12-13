@@ -3,6 +3,7 @@ import AppShell from './components/AppShell.jsx'
 import PageShell from './components/PageShell.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import AuthPage from './pages/AuthPage.jsx'
+import AccountStatusPage from './pages/AccountStatusPage.jsx'
 import Home from './pages/Home.jsx'
 import RFQDetailPage from './features/rfq-status/RFQDetailPage.jsx'
 import CapabilitiesPage from './features/capabilities/CapabilitiesPage.jsx'
@@ -24,7 +25,9 @@ export default function App() {
             element={
               route.roles.length ? (
                 <ProtectedRoute roles={route.roles}>
-                  {route.id === 'rfq-detail' ? (
+                  {route.id === 'account' ? (
+                    <AccountStatusPage />
+                  ) : route.id === 'rfq-detail' ? (
                     <RFQDetailPage />
                   ) : route.id === 'capabilities' ? (
                     <CapabilitiesPage />
