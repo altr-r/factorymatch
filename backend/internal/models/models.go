@@ -35,6 +35,7 @@ type User struct {
 	PasswordHash string        `json:"-"`
 	Role         Role          `json:"role"`
 	Status       AccountStatus `json:"status"`
+	TokenVersion int           `gorm:"default:0" json:"-"`
 	CreatedAt    time.Time     `json:"created_at"`
 	UpdatedAt    time.Time     `json:"updated_at"`
 }

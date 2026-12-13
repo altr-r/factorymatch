@@ -87,7 +87,7 @@ func TestRFQStatusAPI(t *testing.T) {
 		t.Helper()
 		r := httptest.NewRequest(method, path, nil)
 		if user.ID != 0 {
-			token, err := auth.Issue(user.ID, string(user.Role), secret)
+			token, err := auth.Issue(user.ID, string(user.Role), user.TokenVersion, secret)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -100,7 +100,7 @@ func TestRFQInvitationMatchingAndWorkflow(t *testing.T) {
 	const secret = "rfq-invitation-test-secret"
 	tokenFor := func(user models.User) string {
 		t.Helper()
-		token, err := auth.Issue(user.ID, string(user.Role), secret)
+		token, err := auth.Issue(user.ID, string(user.Role), user.TokenVersion, secret)
 		if err != nil {
 			t.Fatalf("could not issue test token: %v", err)
 		}
