@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"errors"
 	"factorymatch/internal/auth"
 	"factorymatch/internal/models"
 	"net/http"
@@ -41,7 +42,15 @@ func Auth(db *gorm.DB, secret string) func(http.Handler) http.Handler {
 			}
 			var user models.User
 			if err := db.First(&user, claims.UserID).Error; err != nil {
-				http.Error(w, `{"error":"user not found"}`, http.StatusUnauthorized)
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					http.Error(w, `{"error":"user not found"}`, http.StatusUnauthorized)
+					return
+				}
+				http.Error(w, `{"error":"could not verify account"}`, http.StatusInternalServerError)
+				return
+			}
+			if user.Status != models.StatusActive {
+				http.Error(w, `{"error":"account is not active"}`, http.StatusForbidden)
 				return
 			}
 			ctx := context.WithValue(r.Context(), userKey, user)

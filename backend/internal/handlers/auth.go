@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"net/http"
+	"net/mail"
 	"strings"
 	"unicode"
 
@@ -34,11 +35,13 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
-	if req.Name == "" || req.Email == "" || !validPassword(req.Password) {
-		writeError(w, http.StatusBadRequest, "name, email and a password of at least 8 characters with a letter and a number are required")
+	req.Name = strings.TrimSpace(req.Name)
+	email, ok := normalizeEmail(req.Email)
+	if req.Name == "" || !ok || !validPassword(req.Password) {
+		writeError(w, http.StatusBadRequest, "name, a valid email and a password of at least 8 characters with a letter and a number are required")
 		return
 	}
+	req.Email = email
 	role := models.Role(req.Role)
 	if role != models.RoleBuyer && role != models.RoleManufacturer {
 		writeError(w, http.StatusBadRequest, "role must be buyer or manufacturer")
@@ -90,17 +93,22 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	var user models.User
-	if err := h.DB.Where("email = ?", strings.ToLower(strings.TrimSpace(req.Email))).First(&user).Error; err != nil {
+	email, ok := normalizeEmail(req.Email)
+	if !ok {
 		writeError(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
-	if user.Status == models.StatusSuspended {
-		writeError(w, http.StatusForbidden, "account suspended")
+	var user models.User
+	if err := h.DB.Where("email = ?", email).First(&user).Error; err != nil {
+		writeError(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
 	if !auth.CheckPassword(user.PasswordHash, req.Password) {
 		writeError(w, http.StatusUnauthorized, "invalid credentials")
+		return
+	}
+	if user.Status != models.StatusActive {
+		writeError(w, http.StatusForbidden, "account is not active")
 		return
 	}
 	token, err := auth.Issue(user.ID, string(user.Role), h.JWTSecret)
@@ -155,4 +163,13 @@ func validPassword(p string) bool {
 		}
 	}
 	return hasLetter && hasDigit
+}
+
+func normalizeEmail(value string) (string, bool) {
+	email := strings.ToLower(strings.TrimSpace(value))
+	address, err := mail.ParseAddress(email)
+	if err != nil || address.Address != email {
+		return "", false
+	}
+	return email, true
 }
