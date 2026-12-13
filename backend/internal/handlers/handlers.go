@@ -197,6 +197,12 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 
 	// 3.3 Side-by-Side Quotation Comparison (buyer owning the RFQ only).
 	mux.Handle("GET /api/rfqs/{id}/quotations/compare", chain(h.compareQuotations, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	// 4.2 Production Milestone Tracking (order participants; manufacturer writes).
+	mux.Handle("GET /api/production/orders", chain(h.listProductionOrders, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
+	mux.Handle("GET /api/orders/{id}/milestones", chain(h.listMilestones, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
+	mux.Handle("POST /api/orders/{id}/milestones", chain(h.createMilestone, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+	mux.Handle("PATCH /api/orders/{id}/milestones/{milestoneId}", chain(h.updateMilestone, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+
 }
 
 func (h *Handler) health(w http.ResponseWriter, r *http.Request) {
