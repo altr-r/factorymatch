@@ -49,6 +49,10 @@ func Auth(db *gorm.DB, secret string) func(http.Handler) http.Handler {
 				http.Error(w, `{"error":"could not verify account"}`, http.StatusInternalServerError)
 				return
 			}
+			if claims.TokenVersion != user.TokenVersion {
+				http.Error(w, `{"error":"invalid token"}`, http.StatusUnauthorized)
+				return
+			}
 			if user.Status != models.StatusActive {
 				http.Error(w, `{"error":"account is not active"}`, http.StatusForbidden)
 				return

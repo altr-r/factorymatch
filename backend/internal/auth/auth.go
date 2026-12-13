@@ -29,18 +29,20 @@ func CheckPassword(hash, password string) bool {
 
 // Claims carried in every auth token.
 type Claims struct {
-	UserID uint   `json:"user_id"`
-	Role   string `json:"role"`
-	Exp    int64  `json:"exp"` // unix seconds
+	UserID       uint   `json:"user_id"`
+	Role         string `json:"role"`
+	TokenVersion int    `json:"token_version"`
+	Exp          int64  `json:"exp"` // unix seconds
 }
 
 // Issue creates a signed token for a user, valid for 24 hours.
-func Issue(userID uint, role, secret string) (string, error) {
+func Issue(userID uint, role string, tokenVersion int, secret string) (string, error) {
 	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`))
 	payload, err := json.Marshal(Claims{
-		UserID: userID,
-		Role:   role,
-		Exp:    time.Now().Add(24 * time.Hour).Unix(),
+		UserID:       userID,
+		Role:         role,
+		TokenVersion: tokenVersion,
+		Exp:          time.Now().Add(24 * time.Hour).Unix(),
 	})
 	if err != nil {
 		return "", err
