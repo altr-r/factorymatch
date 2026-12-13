@@ -5,6 +5,7 @@ import ProtectedRoute from './components/ProtectedRoute.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import Home from './pages/Home.jsx'
 import RFQDetailPage from './features/rfq-status/RFQDetailPage.jsx'
+import ProductionMilestonesPage from './features/production-milestones/ProductionMilestonesPage.jsx'
 import CapabilitiesPage from './features/capabilities/CapabilitiesPage.jsx'
 import ManufacturerInvitationsPage from './features/rfq-invitations/ManufacturerInvitationsPage.jsx'
 import { appRoutes, authRoutes } from './routes/registry.js'
@@ -26,6 +27,8 @@ export default function App() {
                 <ProtectedRoute roles={route.roles}>
                   {route.id === 'rfq-detail' ? (
                     <RFQDetailPage />
+                  ) : route.id === 'production-milestones' ? (
+                    <ProductionMilestonesPage />
                   ) : route.id === 'capabilities' ? (
                     <CapabilitiesPage />
                   ) : route.id === 'manufacturer-invitations' ? (

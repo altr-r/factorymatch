@@ -144,6 +144,13 @@ export const routeRegistry = [
     nextStep: 'Start with milestone and inspection records against an existing order.',
   },
   {
+    id: 'production-milestones', path: '/production/milestones', label: 'Production milestones', group: 'Buyer', roles: ['buyer', 'manufacturer'],
+    icon: ClipboardList, feature: '4.2', status: 'ready', nav: true, shell: 'app',
+    owner: 'Abrar Md. Mohtasim Mahir',
+    description: 'Track production stages and evidence for an existing manufacturing order.',
+    nextStep: 'Connect shared sign-in and the manufacturing order creation workflow.',
+  },
+  {
     id: 'admin', path: '/admin', label: 'Admin dashboard', group: 'Admin', roles: ['admin'],
     icon: ShieldCheck, feature: 'C.2', status: 'ready', nav: true, shell: 'app',
     owner: 'Arafat Rahman Siam',
