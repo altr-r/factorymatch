@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -120,7 +119,7 @@ func (h *Handler) getWorkshop(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, ws)
 		return
 	}
-	if !ws.Verified {
+	if !h.workshopIsPublic(ws) {
 		writeError(w, http.StatusNotFound, "workshop not found")
 		return
 	}
@@ -163,9 +162,42 @@ func (h *Handler) updateWorkshop(w http.ResponseWriter, r *http.Request) {
 }
 
 type publicWorkshopResponse struct {
-	models.Workshop
-	Photos       []models.WorkshopPhoto `json:"photos"`
-	Capabilities []models.Capability    `json:"capabilities"`
+	ID                 uint                   `json:"id"`
+	Name               string                 `json:"name"`
+	Address            string                 `json:"address"`
+	ContactDetails     string                 `json:"contact_details"`
+	OperatingLocations string                 `json:"operating_locations"`
+	Description        string                 `json:"description"`
+	Verified           bool                   `json:"verified"`
+	CreatedAt          time.Time              `json:"created_at"`
+	UpdatedAt          time.Time              `json:"updated_at"`
+	Photos             []models.WorkshopPhoto `json:"photos,omitempty"`
+	Capabilities       []models.Capability    `json:"capabilities,omitempty"`
+}
+
+func toPublicWorkshop(ws models.Workshop) publicWorkshopResponse {
+	return publicWorkshopResponse{
+		ID:                 ws.ID,
+		Name:               ws.Name,
+		Address:            ws.Address,
+		ContactDetails:     ws.ContactDetails,
+		OperatingLocations: ws.OperatingLocations,
+		Description:        ws.Description,
+		Verified:           ws.Verified,
+		CreatedAt:          ws.CreatedAt,
+		UpdatedAt:          ws.UpdatedAt,
+	}
+}
+
+func (h *Handler) workshopIsPublic(ws models.Workshop) bool {
+	if !ws.Verified || ws.VerificationStatus != "approved" {
+		return false
+	}
+	var owner models.User
+	if err := h.DB.First(&owner, ws.UserID).Error; err != nil {
+		return false
+	}
+	return owner.Role == models.RoleManufacturer && owner.Status == models.StatusActive
 }
 
 // getPublicWorkshop is the buyer-facing view: public details of a verified
@@ -179,7 +211,7 @@ func (h *Handler) getPublicWorkshop(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !ws.Verified {
+	if !h.workshopIsPublic(ws) {
 		writeError(w, http.StatusNotFound, "workshop not found")
 		return
 	}
@@ -191,16 +223,21 @@ func (h *Handler) writePublicWorkshop(w http.ResponseWriter, ws models.Workshop)
 	caps := []models.Capability{}
 	_ = h.DB.Where("workshop_id = ?", ws.ID).Find(&photos).Error
 	_ = h.DB.Where("workshop_id = ?", ws.ID).Find(&caps).Error
-	writeJSON(w, http.StatusOK, publicWorkshopResponse{
-		Workshop:     ws,
-		Photos:       photos,
-		Capabilities: caps,
-	})
+	response := toPublicWorkshop(ws)
+	response.Photos = photos
+	response.Capabilities = caps
+	writeJSON(w, http.StatusOK, response)
 }
 
 // --- Previous-work photos ---
 
-var allowedPhotoExts = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp": true}
+const maxWorkshopPhotoBytes = 10 << 20
+
+var workshopPhotoTypes = map[string]string{
+	"image/jpeg": ".jpg",
+	"image/png":  ".png",
+	"image/webp": ".webp",
+}
 
 // uploadWorkshopPhoto stores one previous-work photo (multipart form,
 // field "photo", optional "caption"). 10 MB max, jpg/png/webp only.
@@ -222,8 +259,14 @@ func (h *Handler) uploadWorkshopPhoto(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "not your workshop")
 		return
 	}
-	if err := r.ParseMultipartForm(10 << 20); err != nil { // 10 MB
-		writeError(w, http.StatusBadRequest, "photo too large (max 10 MB)")
+	r.Body = http.MaxBytesReader(w, r.Body, maxWorkshopPhotoBytes+(1<<20))
+	if err := r.ParseMultipartForm(1 << 20); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			writeError(w, http.StatusRequestEntityTooLarge, "photo too large (max 10 MB)")
+			return
+		}
+		writeError(w, http.StatusBadRequest, "invalid photo upload")
 		return
 	}
 	file, header, err := r.FormFile("photo")
@@ -232,9 +275,23 @@ func (h *Handler) uploadWorkshopPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer file.Close()
-	ext := strings.ToLower(filepath.Ext(header.Filename))
-	if !allowedPhotoExts[ext] {
+	if header.Size > maxWorkshopPhotoBytes {
+		writeError(w, http.StatusRequestEntityTooLarge, "photo too large (max 10 MB)")
+		return
+	}
+	sniff := make([]byte, 512)
+	n, err := file.Read(sniff)
+	if err != nil && !errors.Is(err, io.EOF) {
+		writeError(w, http.StatusBadRequest, "could not read photo")
+		return
+	}
+	ext, ok := workshopPhotoTypes[http.DetectContentType(sniff[:n])]
+	if !ok {
 		writeError(w, http.StatusBadRequest, "photo must be jpg, png or webp")
+		return
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not store photo")
 		return
 	}
 	if err := os.MkdirAll("uploads", 0o755); err != nil {
@@ -247,31 +304,46 @@ func (h *Handler) uploadWorkshopPhoto(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not store photo")
 		return
 	}
-	if _, err := io.Copy(dst, file); err != nil {
+	written, err := io.Copy(dst, io.LimitReader(file, maxWorkshopPhotoBytes+1))
+	if err != nil || written > maxWorkshopPhotoBytes {
 		_ = dst.Close()
+		_ = os.Remove(dst.Name())
+		if written > maxWorkshopPhotoBytes {
+			writeError(w, http.StatusRequestEntityTooLarge, "photo too large (max 10 MB)")
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "could not store photo")
 		return
 	}
-	_ = dst.Close()
+	if err := dst.Close(); err != nil {
+		_ = os.Remove(dst.Name())
+		writeError(w, http.StatusInternalServerError, "could not store photo")
+		return
+	}
 	photo := models.WorkshopPhoto{
 		WorkshopID: ws.ID,
 		URL:        "/uploads/" + name,
 		Caption:    r.FormValue("caption"),
 	}
 	if err := h.DB.Create(&photo).Error; err != nil {
+		_ = os.Remove(filepath.Join("uploads", name))
 		writeError(w, http.StatusInternalServerError, "could not save photo record")
 		return
 	}
 	writeJSON(w, http.StatusCreated, photo)
 }
 
-// listWorkshopPhotos lists a workshop's photos. Public — no auth needed.
+// listWorkshopPhotos lists an approved workshop's photos. Public — no auth needed.
 func (h *Handler) listWorkshopPhotos(w http.ResponseWriter, r *http.Request) {
 	if !h.requireDB(w) {
 		return
 	}
 	ws, ok := h.loadWorkshop(w, r)
 	if !ok {
+		return
+	}
+	if !h.workshopIsPublic(ws) {
+		writeError(w, http.StatusNotFound, "workshop not found")
 		return
 	}
 	photos := []models.WorkshopPhoto{}
@@ -316,4 +388,27 @@ func (h *Handler) deleteWorkshopPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// serveWorkshopPhoto serves a photo file only while its workshop is public.
+func (h *Handler) serveWorkshopPhoto(w http.ResponseWriter, r *http.Request) {
+	if !h.requireDB(w) {
+		return
+	}
+	name := filepath.Base(r.PathValue("name"))
+	if name == "." || name == "/" || name != r.PathValue("name") {
+		writeError(w, http.StatusNotFound, "photo not found")
+		return
+	}
+	var photo models.WorkshopPhoto
+	if err := h.DB.Where("url = ?", "/uploads/"+name).First(&photo).Error; err != nil {
+		writeError(w, http.StatusNotFound, "photo not found")
+		return
+	}
+	var ws models.Workshop
+	if err := h.DB.First(&ws, photo.WorkshopID).Error; err != nil || !h.workshopIsPublic(ws) {
+		writeError(w, http.StatusNotFound, "photo not found")
+		return
+	}
+	http.ServeFile(w, r, filepath.Join("uploads", name))
 }

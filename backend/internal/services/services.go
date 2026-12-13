@@ -3,6 +3,7 @@ package services
 import (
 	"errors"
 	"strings"
+	"time"
 
 	"factorymatch/internal/models"
 
@@ -17,10 +18,18 @@ type WorkshopSearchFilters struct {
 	Keyword  string `json:"keyword"`
 }
 
-// WorkshopSearchResult contains a workshop and its capabilities.
+// WorkshopSearchResult is the public workshop shape returned by search.
 type WorkshopSearchResult struct {
-	models.Workshop
-	Capabilities []models.Capability `json:"capabilities"`
+	ID                 uint                `json:"id"`
+	Name               string              `json:"name"`
+	Address            string              `json:"address"`
+	ContactDetails     string              `json:"contact_details"`
+	OperatingLocations string              `json:"operating_locations"`
+	Description        string              `json:"description"`
+	Verified           bool                `json:"verified"`
+	CreatedAt          time.Time           `json:"created_at"`
+	UpdatedAt          time.Time           `json:"updated_at"`
+	Capabilities       []models.Capability `json:"capabilities"`
 }
 
 // SearchWorkshops searches approved workshops using the supplied filters.
@@ -171,8 +180,16 @@ func SearchWorkshops(
 		}
 
 		results = append(results, WorkshopSearchResult{
-			Workshop:     workshop,
-			Capabilities: workshopCapabilities,
+			ID:                 workshop.ID,
+			Name:               workshop.Name,
+			Address:            workshop.Address,
+			ContactDetails:     workshop.ContactDetails,
+			OperatingLocations: workshop.OperatingLocations,
+			Description:        workshop.Description,
+			Verified:           workshop.Verified,
+			CreatedAt:          workshop.CreatedAt,
+			UpdatedAt:          workshop.UpdatedAt,
+			Capabilities:       workshopCapabilities,
 		})
 	}
 
