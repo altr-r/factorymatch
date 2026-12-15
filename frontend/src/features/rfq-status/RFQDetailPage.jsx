@@ -9,13 +9,16 @@ import SupplierAwardPanel from '../supplier-award/SupplierAwardPanel.jsx'
 import { buyerRFQKey, buyerRFQsKey, getBuyerRFQ, publishBuyerRFQ } from './rfqQueries.js'
 import { rfqPublishChecks } from './rfqPublishChecks.js'
 import { displayDateTime } from '../../services/dates.js'
+import { useToast } from '../../components/toast-context.js'
 
 function BuyerRFQDetail({ id, user, token }) {
   const client = useQueryClient()
+  const notify = useToast()
   const rfq = useQuery({ queryKey: buyerRFQKey(user.id, id), queryFn: ({ signal }) => getBuyerRFQ(id, signal) })
   const publish = useMutation({
     mutationFn: () => publishBuyerRFQ(id),
     onSuccess: async (saved) => {
+      notify('RFQ published.')
       client.setQueryData(buyerRFQKey(user.id, id), saved)
       await Promise.all([
         client.invalidateQueries({ queryKey: buyerRFQsKey(user.id) }),

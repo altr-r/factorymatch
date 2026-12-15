@@ -40,6 +40,16 @@ type User struct {
 	UpdatedAt    time.Time     `json:"updated_at"`
 }
 
+// PasswordResetToken stores only a hash of a one-time reset token.
+type PasswordResetToken struct {
+	ID        uint       `gorm:"primaryKey" json:"id"`
+	UserID    uint       `gorm:"index" json:"user_id"`
+	TokenHash string     `gorm:"uniqueIndex" json:"-"`
+	ExpiresAt time.Time  `json:"expires_at"`
+	UsedAt    *time.Time `json:"used_at,omitempty"`
+	CreatedAt time.Time  `json:"created_at"`
+}
+
 // OrganizationProfile is the 1.1 buyer organization profile.
 type OrganizationProfile struct {
 	ID             uint      `gorm:"primaryKey" json:"id"`

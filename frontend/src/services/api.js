@@ -94,6 +94,15 @@ export function getCurrentUser() {
   return request("/api/auth/me");
 }
 
+export function forgotPassword(email) {
+  return request("/api/auth/forgot-password", { method: "POST", body: { email }, auth: false });
+}
+export function resetPassword(token, password) {
+  return request("/api/auth/reset-password", { method: "POST", body: { token, password }, auth: false });
+}
+export function updateCurrentUser(name) {
+  return request("/api/auth/me", { method: "PATCH", body: { name } });
+}
 export function getAccountStatus() {
   return request("/api/auth/me/status");
 }

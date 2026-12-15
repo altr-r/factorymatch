@@ -1,10 +1,15 @@
 package handlers
 
 import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"strings"
+	"time"
 	"unicode"
 
 	"gorm.io/gorm"
@@ -190,4 +195,66 @@ func normalizeEmail(value string) (string, bool) {
 		return "", false
 	}
 	return email, true
+}
+
+type forgotPasswordRequest struct { Email string `json:"email"` }
+type resetPasswordRequest struct { Token string `json:"token"`; Password string `json:"password"` }
+type updateMeRequest struct { Name string `json:"name"` }
+
+func (h *Handler) forgotPassword(w http.ResponseWriter, r *http.Request) {
+	if !h.requireDB(w) { return }
+	var req forgotPasswordRequest
+	if !readJSON(w, r, &req) { return }
+	email, ok := normalizeEmail(req.Email)
+	if ok {
+		var user models.User
+		if err := h.DB.Where("email = ? AND status = ?", email, models.StatusActive).First(&user).Error; err == nil {
+			raw := make([]byte, 32)
+			if _, err := rand.Read(raw); err == nil {
+				token := hex.EncodeToString(raw)
+				sum := sha256.Sum256([]byte(token))
+				record := models.PasswordResetToken{UserID: user.ID, TokenHash: hex.EncodeToString(sum[:]), ExpiresAt: time.Now().Add(30 * time.Minute)}
+				if err := h.DB.Create(&record).Error; err == nil && h.AwardMailer != nil {
+					resetURL := strings.TrimRight(h.FrontendOrigin, "/") + "/reset-password?token=" + url.QueryEscape(token)
+					_, _ = h.AwardMailer.SendPasswordReset(r.Context(), user.Email, resetURL)
+				}
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "If an active account exists for that email, a password reset link has been sent."})
+}
+
+func (h *Handler) resetPassword(w http.ResponseWriter, r *http.Request) {
+	if !h.requireDB(w) { return }
+	var req resetPasswordRequest
+	if !readJSON(w, r, &req) { return }
+	if strings.TrimSpace(req.Token) == "" || !validPassword(req.Password) {
+		writeError(w, http.StatusBadRequest, "a valid reset token and a password of at least 8 characters with a letter and a number are required")
+		return
+	}
+	sum := sha256.Sum256([]byte(strings.TrimSpace(req.Token)))
+	hash, err := auth.HashPassword(req.Password)
+	if err != nil { writeError(w, http.StatusInternalServerError, "could not hash password"); return }
+	err = h.DB.Transaction(func(tx *gorm.DB) error {
+		var record models.PasswordResetToken
+		if err := tx.Where("token_hash = ? AND used_at IS NULL AND expires_at > ?", hex.EncodeToString(sum[:]), time.Now()).First(&record).Error; err != nil { return err }
+		now := time.Now()
+		if err := tx.Model(&record).Update("used_at", now).Error; err != nil { return err }
+		return tx.Model(&models.User{}).Where("id = ? AND status = ?", record.UserID, models.StatusActive).Updates(map[string]any{"password_hash": hash, "token_version": gorm.Expr("token_version + 1")}).Error
+	})
+	if err != nil { writeError(w, http.StatusBadRequest, "reset link is invalid or expired"); return }
+	writeJSON(w, http.StatusOK, map[string]string{"status": "password reset"})
+}
+
+func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request) {
+	if !h.requireDB(w) { return }
+	user, ok := currentUser(w, r)
+	if !ok { return }
+	var req updateMeRequest
+	if !readJSON(w, r, &req) { return }
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Name == "" || len(req.Name) > 120 { writeError(w, http.StatusBadRequest, "name is required and must be 120 characters or fewer"); return }
+	if err := h.DB.Model(&user).Update("name", req.Name).Error; err != nil { writeError(w, http.StatusInternalServerError, "could not update account"); return }
+	user.Name = req.Name
+	writeJSON(w, http.StatusOK, user)
 }

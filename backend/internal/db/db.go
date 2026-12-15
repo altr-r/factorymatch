@@ -22,6 +22,7 @@ func Open(dsn string) (*gorm.DB, error) {
 func Migrate(db *gorm.DB) error {
 	return db.AutoMigrate(
 		&models.User{},
+		&models.PasswordResetToken{},
 		&models.OrganizationProfile{},
 		&models.Workshop{},
 		&models.WorkshopPhoto{},

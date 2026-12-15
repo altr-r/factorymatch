@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Factory, LoaderCircle } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../context/useAuth.js'
+import { useToast } from '../components/toast-context.js'
 import { roleHomePath, roleOnboardingPath, routeAllowsRole } from '../routes/registry.js'
 
 const inputClassName = 'mt-2 h-12 w-full rounded-lg border border-line bg-white px-3.5 text-base outline-none transition-[border-color,box-shadow] duration-150 focus:border-brand focus:shadow-[0_0_0_3px_rgb(37_99_235/0.16)] disabled:cursor-not-allowed disabled:bg-cloud disabled:text-muted'
@@ -23,6 +24,7 @@ export default function AuthPage({ route }) {
   const { user, loading, login, register } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
+  const notify = useToast()
   const intendedPath = location.state?.from
   const [name, setName] = useState('')
   const [role, setRole] = useState('buyer')
@@ -50,6 +52,7 @@ export default function AuthPage({ route }) {
       const signedInUser = isRegister
         ? await register({ name: name.trim(), email: email.trim(), password, role })
         : await login(email.trim(), password)
+      notify(isRegister ? 'Account created.' : 'Signed in.')
       navigate(isRegister ? roleOnboardingPath(signedInUser.role) : destinationFor(signedInUser, intendedPath), { replace: true })
     } catch (submitError) {
       setError(submitError.message || 'Could not complete sign-in. Try again.')
@@ -169,6 +172,7 @@ export default function AuthPage({ route }) {
               )}
             </div>
 
+            {!isRegister && <p className="text-right text-sm"><Link to="/forgot-password" className="font-semibold text-brand-dark underline underline-offset-4">Forgot password?</Link></p>}
             <button type="submit" disabled={submitting || loading} className="btn btn-primary w-full">
               {submitting && (
                 <LoaderCircle className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />

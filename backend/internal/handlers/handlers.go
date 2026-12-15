@@ -19,11 +19,12 @@ type Handler struct {
 	JWTSecret      string
 	drawingStorage drawingStorage
 	AwardMailer    services.AwardMailer
+	FrontendOrigin string
 }
 
 // RegisterRoutes mounts every route on mux.
 func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
-	h := &Handler{DB: db, JWTSecret: cfg.JWTSecret}
+	h := &Handler{DB: db, JWTSecret: cfg.JWTSecret, FrontendOrigin: cfg.FrontendOrigin}
 	if cfg.ResendAPIKey != "" && cfg.ResendFromEmail != "" {
 		h.AwardMailer = services.NewResendMailer(cfg.ResendAPIKey, cfg.ResendFromEmail, cfg.ResendTestTo)
 	}
@@ -71,6 +72,9 @@ func (h *Handler) registerRoutes(mux *http.ServeMux, cfg config.Config) {
 	mux.Handle("POST /api/auth/login", chain(h.login, middleware.Logger, middleware.CORS(cfg.FrontendOrigin)))
 	mux.Handle("POST /api/auth/logout", chain(h.logout, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed()))
 	mux.Handle("GET /api/auth/me", chain(h.me, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed()))
+	mux.Handle("POST /api/auth/forgot-password", chain(h.forgotPassword, middleware.Logger, middleware.CORS(cfg.FrontendOrigin)))
+	mux.Handle("POST /api/auth/reset-password", chain(h.resetPassword, middleware.Logger, middleware.CORS(cfg.FrontendOrigin)))
+	mux.Handle("PATCH /api/auth/me", chain(h.updateMe, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed()))
 	mux.Handle("GET /api/auth/me/status", chain(h.meStatus, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed()))
 
 	// C.2 Administrator Verification and Access Management (admin only).

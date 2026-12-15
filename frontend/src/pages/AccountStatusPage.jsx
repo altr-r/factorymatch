@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CircleAlert, LoaderCircle, RotateCcw } from 'lucide-react'
-import { getAccountStatus } from '../services/api.js'
+import { getAccountStatus, updateCurrentUser } from '../services/api.js'
+import { useToast } from '../components/toast-context.js'
 
 function formatDate(value) {
   if (!value) return 'Not recorded'
@@ -16,12 +17,15 @@ export default function AccountStatusPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [reloadKey, setReloadKey] = useState(0)
+  const [name, setName] = useState('')
+  const [saving, setSaving] = useState(false)
+  const notify = useToast()
 
   useEffect(() => {
     let cancelled = false
     getAccountStatus()
       .then((status) => {
-        if (!cancelled) setAccount(status)
+        if (!cancelled) { setAccount(status); setName(status.name) }
       })
       .catch((loadError) => {
         if (!cancelled) setError(loadError.message || 'Could not load account status.')
@@ -65,6 +69,13 @@ export default function AccountStatusPage() {
             </button>
           </div>
         ) : account && (
+          <>
+          <form className="mb-6 flex flex-wrap items-end gap-3 rounded-xl bg-cloud p-4" onSubmit={async (event) => { event.preventDefault(); setSaving(true); setError(''); try { const updated = await updateCurrentUser(name.trim()); setAccount((current) => ({ ...current, name: updated.name })); notify('Account name updated.') } catch (saveError) { setError(saveError.message || 'Could not update account.') } finally { setSaving(false) } }}>
+            <label className="min-w-64 flex-1 text-sm font-semibold text-navy">Name
+              <input value={name} onChange={(event) => setName(event.target.value)} required maxLength={120} disabled={saving} className="mt-2 h-11 w-full rounded-lg border border-line px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:bg-cloud" />
+            </label>
+            <button type="submit" disabled={saving || name.trim() === account.name} className="btn btn-primary">{saving ? 'Saving…' : 'Save name'}</button>
+          </form>
           <dl className="divide-y divide-line">
             {[
               ['Name', account.name],
@@ -79,6 +90,7 @@ export default function AccountStatusPage() {
               </div>
             ))}
           </dl>
+          </>
         )}
       </div>
     </section>

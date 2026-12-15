@@ -31,6 +31,16 @@ export const routeRegistry = [
     description: 'Create a buyer or manufacturer account. Admin accounts are created by FactoryMatch.',
   },
   {
+    id: 'forgot-password', path: '/forgot-password', label: 'Forgot password', group: 'Account', roles: [],
+    icon: Gauge, nav: false, shell: 'auth',
+    description: 'Request a password reset link.',
+  },
+  {
+    id: 'reset-password', path: '/reset-password', label: 'Reset password', group: 'Account', roles: [],
+    icon: Gauge, nav: false, shell: 'auth',
+    description: 'Choose a new password.',
+  },
+  {
     id: 'account', path: '/account', label: 'Account status', group: 'Account', roles: ['buyer', 'manufacturer', 'admin'],
     icon: Gauge, nav: false, shell: 'app',
     description: 'Check the registration details and current status for your FactoryMatch account.',
