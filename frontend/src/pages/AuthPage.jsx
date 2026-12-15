@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Factory, LoaderCircle } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { StatusPill } from '../components/PageShell.jsx'
 import { useAuth } from '../context/useAuth.js'
 import { roleHomePath, routeAllowsRole } from '../routes/registry.js'
 
@@ -81,17 +80,10 @@ export default function AuthPage({ route }) {
 
       <main id="main-content" className="wrap grid items-center gap-10 py-12 lg:min-h-[calc(100svh-72px)] lg:grid-cols-[0.9fr_1.1fr] lg:py-16">
         <section aria-labelledby="auth-title">
-          <div className="flex flex-wrap items-center gap-3 text-sm font-semibold text-muted">
-            <span>{route.feature}</span>
-            <StatusPill status={route.status} />
-          </div>
           <h1 id="auth-title" className="mt-5 max-w-[11ch] text-5xl font-semibold leading-[1.02] tracking-[-0.04em] text-navy sm:text-6xl">
             {isRegister ? 'Create your FactoryMatch account' : 'Sign in to FactoryMatch'}
           </h1>
           <p className="mt-5 max-w-xl text-lg leading-8 text-muted">{route.description}</p>
-          <p className="mt-6 max-w-xl leading-7 text-muted">
-            {route.nextStep}
-          </p>
         </section>
 
         <section aria-label={`${route.label} form`} className="rounded-2xl border border-line bg-white p-6 shadow-[0_18px_50px_rgb(20_45_78/0.08)] sm:p-8">

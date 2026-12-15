@@ -54,7 +54,7 @@ export default function RFQStatusPanel({ rfqId, accessToken, buyerId, baseUrl })
     <section aria-label="RFQ status and deadline management" className="mt-8 rounded-2xl border border-line bg-white p-6 sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold text-brand-dark">Feature 2.5 · RFQ #{rfqId}</p>
+          <p className="text-sm font-semibold text-brand-dark">RFQ #{rfqId}</p>
           <h2 className="mt-2 text-2xl font-semibold text-navy">Status and deadline</h2>
           <p className="mt-2 text-sm text-muted">Manage whether this request is open to new quotations.</p>
         </div>

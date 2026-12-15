@@ -13,7 +13,8 @@ import CapabilitiesPage from './features/capabilities/CapabilitiesPage.jsx'
 import ManufacturerInvitationsPage from './features/rfq-invitations/ManufacturerInvitationsPage.jsx'
 import SupplierComparisonPage from './features/supplier-award/SupplierComparisonPage.jsx'
 import { ShortlistPage, WorkshopProfilePage, WorkshopSearchPage } from './features/shortlist/WorkshopDiscovery.jsx'
-import { MyWorkshopPage, WorkshopVerificationPage } from './features/shortlist/WorkshopOnboarding.jsx'
+import { MyWorkshopPage } from './features/shortlist/WorkshopOnboarding.jsx'
+import { AdminDashboardPage, AdminUsersPage, AdminVerificationPage } from './features/admin/AdminPages.jsx'
 import { appRoutes, authRoutes } from './routes/registry.js'
 
 const pages = {
@@ -35,8 +36,9 @@ const pages = {
   capabilities: <CapabilitiesPage />,
   production: <Navigate to="/production/milestones" replace />,
   'production-milestones': <ProductionMilestonesPage />,
-  admin: <Navigate to="/admin/verification" replace />,
-  verification: <WorkshopVerificationPage />,
+  admin: <AdminDashboardPage />,
+  verification: <AdminVerificationPage />,
+  'admin-users': <AdminUsersPage />,
 }
 
 export default function App() {

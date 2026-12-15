@@ -33,7 +33,7 @@ export default function ManufacturerInvitationsPage() {
 
   return (
     <section aria-labelledby="manufacturer-invitations-title" className="mx-auto w-full max-w-5xl">
-      <p className="text-sm font-semibold text-brand-dark">Feature 2.3 · Manufacturer workspace</p>
+      <p className="text-sm font-semibold text-brand-dark">Manufacturer workspace</p>
       <h1 id="manufacturer-invitations-title" className="mt-2 text-3xl font-semibold text-navy sm:text-4xl">RFQ invitations</h1>
       <p className="mt-3 max-w-2xl text-muted">Review invitations sent to your workshops. Accept or decline while the RFQ is open and its quotation deadline has not passed.</p>
 

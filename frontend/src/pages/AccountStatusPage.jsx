@@ -36,7 +36,7 @@ export default function AccountStatusPage() {
 
   return (
     <section aria-labelledby="account-title" className="mx-auto w-full max-w-3xl">
-      <p className="text-sm font-semibold text-muted">C.1 / Account</p>
+      <p className="text-sm font-semibold text-muted">Account</p>
       <h1 id="account-title" className="mt-3 text-4xl font-semibold tracking-[-0.03em] text-navy">
         Account status
       </h1>

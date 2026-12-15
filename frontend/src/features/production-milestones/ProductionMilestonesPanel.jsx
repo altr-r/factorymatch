@@ -73,7 +73,7 @@ function Timeline({ order, user, options, scope, onRefreshOrders }) {
   return (
     <section className="space-y-4 rounded-2xl border border-line bg-white p-5 sm:p-6" aria-label="Production timeline">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><p className="text-sm font-semibold text-brand-dark">Feature 4.2 · Order #{order.id}</p><h2 className="mt-1 text-2xl font-semibold text-navy">Production timeline</h2><p className="mt-1 text-sm text-muted">Order status: {order.status} · {user.role === 'buyer' ? 'Read-only buyer view' : 'Manufacturer view'}</p></div>
+        <div><p className="text-sm font-semibold text-brand-dark">Order #{order.id}</p><h2 className="mt-1 text-2xl font-semibold text-navy">Production timeline</h2><p className="mt-1 text-sm text-muted">Order status: {order.status} · {user.role === 'buyer' ? 'Read-only buyer view' : 'Manufacturer view'}</p></div>
         <button type="button" className={buttonClass} disabled={timeline.isFetching || mutation.isPending} onClick={() => { timeline.refetch(); onRefreshOrders() }}>Refresh</button>
       </div>
       {user.role === 'manufacturer' && !canWrite && <p className="rounded-lg bg-cloud p-3 text-sm text-muted">Editing requires both parties to confirm the order and its status to be in-production.</p>}
@@ -108,7 +108,7 @@ export default function ProductionMilestonesPanel({ user, accessToken, baseUrl, 
   const orders = useQuery({ queryKey: ['production-orders', scope], queryFn: ({ signal }) => listOrders({ ...options, signal }), retry: false })
   const order = orders.data?.find(o => String(o.id) === selected)
   return <div className="mx-auto w-full max-w-5xl space-y-5">
-    <header><p className="text-sm font-semibold text-brand-dark">FactoryMatch · Feature 4.2</p><h1 className="mt-2 text-3xl font-semibold text-navy">Production milestones</h1><p className="mt-2 text-muted">Track manufacturing stages, target dates and recorded progress.</p></header>
+    <header><p className="text-sm font-semibold text-brand-dark">Production</p><h1 className="mt-2 text-3xl font-semibold text-navy">Production milestones</h1><p className="mt-2 text-muted">Track manufacturing stages, target dates and recorded progress.</p></header>
     <section className="rounded-2xl border border-line bg-white p-5"><div className="flex flex-wrap items-end gap-3"><label className="min-w-0 flex-1 text-sm font-medium">Manufacturing order<select className={inputClass} value={selected} disabled={orders.isPending || orders.isError} onChange={e => setSelected(e.target.value)}><option value="">Select an order</option>{!orders.isError && orders.data?.map(o => <option value={o.id} key={o.id}>Order #{o.id} · {o.status}</option>)}</select></label><button className={buttonClass} type="button" disabled={orders.isFetching} onClick={() => orders.refetch()}>Refresh orders</button></div>
       {orders.isPending && <p role="status" className="mt-3 text-sm text-muted">Loading orders…</p>}{orders.isError && <p role="alert" className="mt-3 text-red-700">{orders.error.message}</p>}{orders.isSuccess && orders.data.length === 0 && <p className="mt-3 text-sm text-muted">No manufacturing orders available.</p>}
     </section>

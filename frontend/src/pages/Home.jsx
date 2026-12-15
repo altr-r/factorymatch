@@ -11,8 +11,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { Link } from 'react-router'
-import { roleHomePath, routeRegistry } from '../routes/registry.js'
-import { StatusPill } from '../components/PageShell.jsx'
+import { roleHomePath } from '../routes/registry.js'
 import { useAuth } from '../context/useAuth.js'
 
 const workflow = [
@@ -20,19 +19,16 @@ const workflow = [
     icon: Search,
     title: 'Search verified workshops',
     body: 'Filter by process, material, district, and keyword before you shortlist a supplier.',
-    status: 'partial',
   },
   {
     icon: FileText,
     title: 'Send one RFQ',
     body: 'Put the part, quantity, tolerances, drawings, and deadline in one request.',
-    status: 'planned',
   },
   {
     icon: Scale,
     title: 'Compare quotations',
     body: 'Read price, quantity, lead time, validity, and conditions side by side.',
-    status: 'partial',
   },
 ]
 
@@ -134,9 +130,9 @@ function ProductPreview() {
 
           <div className="mt-7 space-y-2.5">
             {[
-              ['Workshop search', 'Backend partial'],
-              ['Quotation comparison', 'Backend partial'],
-              ['Production tracking', 'Backend planned'],
+              ['Workshop search', 'Verified suppliers'],
+              ['Quotation comparison', 'Price and lead time'],
+              ['Production tracking', 'Samples and milestones'],
             ].map(([label, status]) => (
               <div key={label} className="flex min-h-11 items-center justify-between gap-3 rounded-lg bg-white/8 px-3.5 text-sm">
                 <span className="font-medium">{label}</span>
@@ -156,7 +152,6 @@ function ProductPreview() {
 
 export default function Home() {
   const { user, loading } = useAuth()
-  const visibleStatusRoutes = routeRegistry.filter((route) => route.nav)
   const dashboardPath = user ? roleHomePath(user.role) : '/login'
 
   return (
@@ -173,7 +168,7 @@ export default function Home() {
           <nav aria-label="Primary" className="hidden items-center gap-7 text-[15px] font-medium text-muted md:flex">
             <a href="#workflow" className="nav-link flex min-h-11 items-center rounded-md hover:text-navy">Workflow</a>
             <a href="#roles" className="nav-link flex min-h-11 items-center rounded-md hover:text-navy">Roles</a>
-            <a href="#status" className="nav-link flex min-h-11 items-center rounded-md hover:text-navy">Build status</a>
+            <Link to="/search" className="nav-link flex min-h-11 items-center rounded-md hover:text-navy">Workshops</Link>
           </nav>
           <div className="flex items-center gap-2">
             {loading ? (
@@ -220,7 +215,7 @@ export default function Home() {
             <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr] lg:items-end">
               <h2 className="text-4xl font-semibold tracking-[-0.03em] text-navy sm:text-5xl">The sourcing workflow</h2>
               <p className="max-w-2xl text-lg leading-8 text-muted lg:justify-self-end">
-                Search and comparison have backend support now. RFQ creation is the next link in the chain.
+                Move from verified supplier discovery to quotations and production without losing the order record.
               </p>
             </div>
             <div className="mt-10 grid gap-4 md:grid-cols-3">
@@ -232,7 +227,6 @@ export default function Home() {
                       <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-brand">
                         <Icon className="h-5 w-5" aria-hidden="true" />
                       </span>
-                      <StatusPill status={item.status} />
                     </div>
                     <h3 className="mt-6 text-xl font-semibold text-navy">{item.title}</h3>
                     <p className="mt-2 leading-7 text-muted">{item.body}</p>
@@ -265,12 +259,12 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="status" className="bg-navy text-white">
+        <section className="bg-navy text-white">
           <div className="wrap grid gap-10 py-16 lg:grid-cols-[0.75fr_1.25fr] lg:py-24">
             <div>
-              <h2 className="text-4xl font-semibold tracking-[-0.03em] sm:text-5xl">Build status</h2>
+              <h2 className="text-4xl font-semibold tracking-[-0.03em] sm:text-5xl">One record from search to production</h2>
               <p className="mt-4 max-w-md text-lg leading-8 text-white/70">
-                The interface names what the backend can do now and what remains planned.
+                Keep supplier discovery, quotations, awards, samples, and milestones connected to the same manufacturing order.
               </p>
               <Link to="/search" className="btn btn-light mt-8">
                 Search workshops
@@ -278,15 +272,15 @@ export default function Home() {
               </Link>
             </div>
             <ul className="divide-y divide-white/12 border-y border-white/12">
-              {visibleStatusRoutes.map((route) => (
-                <li key={route.id}>
-                  <Link to={route.path} className="nav-link flex min-h-14 items-center justify-between gap-4 rounded-md px-2 py-3 hover:bg-white/8">
-                    <span>
-                      <span className="block font-semibold">{route.label}</span>
-                      <span className="mt-0.5 block text-sm text-white/60">{route.feature}</span>
-                    </span>
-                    <StatusPill status={route.status} />
-                  </Link>
+              {[
+                ['Verified workshops', 'Review capabilities, operating areas, and previous work.'],
+                ['Structured RFQs', 'Invite matched workshops and clarify requirements privately.'],
+                ['Comparable quotations', 'Review price, quantity, lead time, validity, and conditions.'],
+                ['Production visibility', 'Follow sample approval and milestone progress after award.'],
+              ].map(([title, body]) => (
+                <li key={title} className="py-5">
+                  <h3 className="font-semibold">{title}</h3>
+                  <p className="mt-1 text-white/65">{body}</p>
                 </li>
               ))}
             </ul>
@@ -300,7 +294,7 @@ export default function Home() {
             <Factory className="h-5 w-5" aria-hidden="true" />
             FactoryMatch
           </span>
-          <p className="text-sm text-white/60">CSE471 Group 8 manufacturing sourcing platform.</p>
+          <p className="text-sm text-white/60">Manufacturing sourcing for buyers and verified workshops.</p>
         </div>
       </footer>
     </div>
