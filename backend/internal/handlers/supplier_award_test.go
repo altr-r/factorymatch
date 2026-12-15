@@ -176,3 +176,5 @@ func (m *recordingAwardMailer) SendAward(_ context.Context, email services.Award
 	}
 	return "fake-message-id", nil
 }
+
+func (m *recordingAwardMailer) SendPasswordReset(_ context.Context, _, _ string) (string, error) { return "test", nil }

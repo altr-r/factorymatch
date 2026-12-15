@@ -23,6 +23,7 @@ type AwardEmail struct {
 
 type AwardMailer interface {
 	SendAward(context.Context, AwardEmail) (string, error)
+	SendPasswordReset(context.Context, string, string) (string, error)
 }
 
 type ResendMailer struct {
@@ -78,6 +79,37 @@ func (m *ResendMailer) SendAward(ctx context.Context, email AwardEmail) (string,
 	var result struct {
 		ID string `json:"id"`
 	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 65536)).Decode(&result); err != nil || result.ID == "" {
+		return "", errors.New("email provider response has no message ID; delivery unknown")
+	}
+	return result.ID, nil
+}
+
+func (m *ResendMailer) SendPasswordReset(ctx context.Context, email, resetURL string) (string, error) {
+	to := email
+	subject := "FactoryMatch: reset your password"
+	text := "Use this link within 30 minutes to reset your FactoryMatch password:\n\n" + resetURL + "\n\nIf you did not request this, ignore this email."
+	if m.testTo != "" {
+		to = m.testTo
+		subject = "[LOCAL TEST] " + subject
+	}
+	payload := struct {
+		From    string   `json:"from"`
+		To      []string `json:"to"`
+		Subject string   `json:"subject"`
+		Text    string   `json:"text"`
+	}{m.from, []string{to}, subject, text}
+	body, err := json.Marshal(payload)
+	if err != nil { return "", err }
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, m.endpoint, bytes.NewReader(body))
+	if err != nil { return "", err }
+	req.Header.Set("Authorization", "Bearer "+m.apiKey)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := m.client.Do(req)
+	if err != nil { return "", errors.New("email request failed or timed out; delivery unknown") }
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 { return "", fmt.Errorf("email provider returned HTTP %d", resp.StatusCode) }
+	var result struct { ID string `json:"id"` }
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 65536)).Decode(&result); err != nil || result.ID == "" {
 		return "", errors.New("email provider response has no message ID; delivery unknown")
 	}

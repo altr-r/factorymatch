@@ -3,6 +3,7 @@ import AppShell from './components/AppShell.jsx'
 import PageShell from './components/PageShell.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import AuthPage from './pages/AuthPage.jsx'
+import PasswordResetPage from './pages/PasswordResetPage.jsx'
 import AccountStatusPage from './pages/AccountStatusPage.jsx'
 import Home from './pages/Home.jsx'
 import RFQDetailPage from './features/rfq-status/RFQDetailPage.jsx'
@@ -48,7 +49,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Home />} />
       {authRoutes.map((route) => (
-        <Route key={route.id} path={route.path} element={<AuthPage route={route} />} />
+        <Route key={route.id} path={route.path} element={route.id === 'forgot-password' ? <PasswordResetPage mode="forgot" /> : route.id === 'reset-password' ? <PasswordResetPage mode="reset" /> : <AuthPage route={route} />} />
       ))}
       <Route element={<AppShell />}>
         {appRoutes.map((route) => {
