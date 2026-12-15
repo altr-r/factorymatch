@@ -66,7 +66,7 @@ export default function RFQInvitationPanel({ rfqId, buyerId }) {
   return (
     <section aria-labelledby="rfq-matches-title" className="mt-8 rounded-2xl border border-line bg-white p-6 sm:p-8">
       <div>
-        <p className="text-sm font-semibold text-brand-dark">Feature 2.3 · RFQ #{rfqId}</p>
+        <p className="text-sm font-semibold text-brand-dark">Workshop invitations · RFQ #{rfqId}</p>
         <h2 id="rfq-matches-title" className="mt-2 text-2xl font-semibold text-navy">Matching workshops and invitations</h2>
         <p className="mt-2 text-sm text-muted">Matches use the RFQ’s process and material and only include approved workshops. Add a location filter to narrow the results.</p>
       </div>

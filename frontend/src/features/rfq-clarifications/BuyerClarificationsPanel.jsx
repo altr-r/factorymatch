@@ -26,7 +26,7 @@ export default function BuyerClarificationsPanel({ rfqId }) {
 
   return (
     <section aria-labelledby="buyer-clarifications-title" className="mt-8 rounded-2xl border border-line bg-white p-6 sm:p-8">
-      <p className="text-sm font-semibold text-brand-dark">Feature 2.4 · RFQ #{rfqId}</p>
+      <p className="text-sm font-semibold text-brand-dark">Clarifications · RFQ #{rfqId}</p>
       <h2 id="buyer-clarifications-title" className="mt-2 text-2xl font-semibold text-navy">Manufacturer questions</h2>
       <p className="mt-2 text-sm text-muted">Each invited workshop has a separate conversation. Replies are visible only to you and that workshop.</p>
       {threadsQuery.isPending && <p className="mt-5 text-muted" role="status">Loading conversations…</p>}
