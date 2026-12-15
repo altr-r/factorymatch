@@ -37,20 +37,23 @@ const roles = [
     icon: ClipboardList,
     title: 'Buyers',
     body: 'Maintain an organization profile, shortlist workshops, and review RFQ and order history.',
-    to: '/buyer',
+    role: 'buyer',
+    to: '/rfqs',
     action: 'Open buyer workspace',
   },
   {
     icon: Wrench,
     title: 'Manufacturers',
     body: 'Publish a workshop profile, add previous-work photos, and prepare capability records.',
-    to: '/manufacturer',
+    role: 'manufacturer',
+    to: '/my-workshop',
     action: 'Open manufacturer workspace',
   },
   {
     icon: ShieldCheck,
     title: 'Admins',
     body: 'Review workshop verification and suspend or reactivate accounts when access changes.',
+    role: 'admin',
     to: '/admin',
     action: 'Open admin workspace',
   },
@@ -242,15 +245,18 @@ export default function Home() {
           <div className="mt-10 grid gap-4 md:grid-cols-3">
             {roles.map((role) => {
               const Icon = role.icon
+              const allowed = !user || user.role === role.role
+              const destination = user ? (allowed ? role.to : dashboardPath) : '/register'
+              const action = user ? (allowed ? role.action : `Open ${user.role} workspace`) : `Create ${role.role} account`
               return (
-                <Link key={role.title} to={role.to} className="linked-card group rounded-2xl border border-line bg-white p-6">
+                <Link key={role.title} to={destination} className="linked-card group rounded-2xl border border-line bg-white p-6">
                   <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-navy text-white">
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <h3 className="mt-6 text-xl font-semibold text-navy">{role.title}</h3>
                   <p className="mt-2 leading-7 text-muted">{role.body}</p>
                   <span className="text-link mt-4">
-                    {role.action}
+                    {action}
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </span>
                 </Link>

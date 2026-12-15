@@ -52,7 +52,7 @@ export const routeRegistry = [
   },
   {
     id: 'buyer', path: '/buyer', label: 'Buyer dashboard', group: 'Buyer', roles: ['buyer'],
-    icon: LayoutDashboard, nav: true, shell: 'app',
+    icon: LayoutDashboard, nav: false, shell: 'app',
     description: 'Maintain your organization profile and review RFQ and order history.',
   },
   {
@@ -86,13 +86,13 @@ export const routeRegistry = [
     description: 'Compare the latest quotation from each workshop for one RFQ.',
   },
   {
-    id: 'orders', path: '/orders', label: 'Orders', group: 'Buyer', roles: ['buyer', 'manufacturer'],
+    id: 'orders', path: '/orders', label: 'Orders', group: 'Workspace', roles: ['buyer', 'manufacturer'],
     icon: PackageCheck, nav: true, shell: 'app',
     description: 'Review manufacturing orders created from awarded quotations.',
   },
   {
     id: 'manufacturer', path: '/manufacturer', label: 'Manufacturer dashboard', group: 'Manufacturer', roles: ['manufacturer'],
-    icon: Gauge, nav: true, shell: 'app',
+    icon: Gauge, nav: false, shell: 'app',
     description: 'See your workshop status and move to profile, capabilities, orders, and production.',
   },
   {
@@ -116,8 +116,8 @@ export const routeRegistry = [
     description: 'Track samples, milestones, inspections, delivery, and order performance.',
   },
   {
-    id: 'production-milestones', path: '/production/milestones', label: 'Production milestones', group: 'Buyer', roles: ['buyer', 'manufacturer'],
-    icon: ClipboardList, nav: true, shell: 'app',
+    id: 'production-milestones', path: '/production/milestones', label: 'Production milestones', group: 'Workspace', roles: ['buyer', 'manufacturer'],
+    icon: ClipboardList, nav: false, shell: 'app',
     description: 'Track production stages and evidence for an existing manufacturing order.',
   },
   {
@@ -137,16 +137,26 @@ export const routeRegistry = [
   },
 ]
 
-export const navGroups = ['Discover', 'Buyer', 'Manufacturer', 'Admin']
+export const navGroups = ['Discover', 'Buyer', 'Manufacturer', 'Workspace', 'Admin']
 export const appRoutes = routeRegistry.filter((route) => route.shell === 'app')
 export const authRoutes = routeRegistry.filter((route) => route.shell === 'auth')
 export const navRoutes = routeRegistry.filter((route) => route.nav)
 
 
 export const roleHomePaths = {
-  buyer: '/buyer',
-  manufacturer: '/manufacturer',
+  buyer: '/rfqs',
+  manufacturer: '/my-workshop',
   admin: '/admin',
+}
+
+export const roleOnboardingPaths = {
+  buyer: '/search',
+  manufacturer: '/my-workshop',
+  admin: '/admin',
+}
+
+export function roleOnboardingPath(role) {
+  return roleOnboardingPaths[role] || '/'
 }
 
 export function roleHomePath(role) {
