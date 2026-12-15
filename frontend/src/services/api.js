@@ -1,21 +1,24 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
 
-async function request(path, { method = "GET", body, auth = true } = {}) {
+export async function request(path, { method = "GET", body, auth = true, accessToken, baseUrl = API_BASE_URL, signal } = {}) {
   const headers = {};
-  const token = auth ? localStorage.getItem("token") : null;
+  const token = auth ? accessToken ?? localStorage.getItem("token") : null;
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(`${baseUrl.replace(/\/$/, "")}${path}`, {
       method,
+      signal,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-  } catch {
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
     throw new Error(
       "Could not reach the FactoryMatch server. Check that the backend is running and try again.",
+      { cause: error },
     );
   }
   if (response.status === 204) return null;
@@ -104,10 +107,10 @@ export function getBuyerRFQInvitations(rfqId) {
   return request(`/api/buyer/rfqs/${rfqId}/invitations`);
 }
 
-export function createRFQInvitations(rfqId, workshopIds, district = "") {
+export function createRFQInvitations(rfqId, workshopIds, district = "", shortlistedWorkshopIds = []) {
   return request(`/api/buyer/rfqs/${rfqId}/invitations`, {
     method: "POST",
-    body: { workshop_ids: workshopIds, district },
+    body: { workshop_ids: workshopIds, shortlisted_workshop_ids: shortlistedWorkshopIds, district },
   });
 }
 

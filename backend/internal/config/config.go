@@ -1,6 +1,9 @@
 package config
 
 import (
+	"errors"
+	"net/mail"
+	"net/url"
 	"os"
 	"strings"
 
@@ -9,6 +12,7 @@ import (
 
 type Config struct {
 	Port                string
+	ListenHost          string
 	DatabaseURL         string
 	JWTSecret           string
 	FrontendOrigin      string
@@ -16,6 +20,9 @@ type Config struct {
 	CloudinaryAPIKey    string
 	CloudinaryAPISecret string
 	InitialAdminEmail   string
+	ResendAPIKey        string
+	ResendFromEmail     string
+	ResendTestTo        string
 }
 
 func getenv(key, fallback string) string {
@@ -34,6 +41,7 @@ func Load() Config {
 
 	return Config{
 		Port:                getenv("PORT", "8080"),
+		ListenHost:          os.Getenv("LISTEN_HOST"),
 		DatabaseURL:         os.Getenv("DATABASE_URL"),
 		JWTSecret:           getenv("JWT_SECRET", "dev-secret"),
 		FrontendOrigin:      getenv("FRONTEND_ORIGIN", "http://localhost:5173"),
@@ -41,5 +49,33 @@ func Load() Config {
 		CloudinaryAPIKey:    strings.TrimSpace(os.Getenv("CLOUDINARY_API_KEY")),
 		CloudinaryAPISecret: strings.TrimSpace(os.Getenv("CLOUDINARY_API_SECRET")),
 		InitialAdminEmail:   strings.ToLower(strings.TrimSpace(os.Getenv("INITIAL_ADMIN_EMAIL"))),
+		ResendAPIKey:        strings.TrimSpace(os.Getenv("RESEND_API_KEY")),
+		ResendFromEmail:     strings.TrimSpace(os.Getenv("RESEND_FROM_EMAIL")),
+		ResendTestTo:        strings.TrimSpace(os.Getenv("RESEND_TEST_TO")),
 	}
+}
+
+func (c Config) ValidateEmail() error {
+	if (c.ResendAPIKey == "") != (c.ResendFromEmail == "") {
+		return errors.New("set both RESEND_API_KEY and RESEND_FROM_EMAIL, or neither")
+	}
+	if c.ResendFromEmail != "" {
+		if _, err := mail.ParseAddress(c.ResendFromEmail); err != nil {
+			return errors.New("invalid RESEND_FROM_EMAIL")
+		}
+	}
+	if c.ResendTestTo == "" {
+		return nil
+	}
+	if c.ResendAPIKey == "" {
+		return errors.New("RESEND_TEST_TO requires a configured sender")
+	}
+	if a, err := mail.ParseAddress(c.ResendTestTo); err != nil || a.Address != c.ResendTestTo {
+		return errors.New("RESEND_TEST_TO must be a plain email address")
+	}
+	u, err := url.Parse(c.DatabaseURL)
+	if err != nil || (u.Hostname() != "localhost" && u.Hostname() != "127.0.0.1" && u.Hostname() != "::1") || !strings.HasSuffix(u.Path, "_test") {
+		return errors.New("RESEND_TEST_TO is restricted to a local _test database")
+	}
+	return nil
 }

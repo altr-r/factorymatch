@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,6 +19,7 @@ import (
 var (
 	errRFQNotAvailableForInvitations = errors.New("RFQ is not accepting invitations")
 	errWorkshopNotMatched            = errors.New("all workshops must be approved and match the RFQ")
+	errWorkshopNotShortlisted        = errors.New("selected shortlist recipients must still be on your shortlist")
 	errInvitationAlreadyExists       = errors.New("workshop already invited to this RFQ")
 	errInvitationAlreadyResponded    = errors.New("invitation has already been answered")
 	errWorkshopNotEligible           = errors.New("workshop is no longer eligible")
@@ -75,12 +77,13 @@ func matchWorkshopResponses(matches []services.WorkshopSearchResult) []matchWork
 
 func workshopEligible(workshop models.Workshop, owner models.User) bool {
 	return workshop.Verified && workshop.VerificationStatus == "approved" &&
-		owner.Status == models.StatusActive
+		owner.Role == models.RoleManufacturer && owner.Status == models.StatusActive
 }
 
 type invitationCreateRequest struct {
-	WorkshopIDs []uint `json:"workshop_ids"`
-	District    string `json:"district"`
+	WorkshopIDs            []uint `json:"workshop_ids"`
+	ShortlistedWorkshopIDs []uint `json:"shortlisted_workshop_ids"`
+	District               string `json:"district"`
 }
 
 type invitationStatusRequest struct {
@@ -208,6 +211,32 @@ func (h *Handler) loadOwnedRFQ(w http.ResponseWriter, r *http.Request, user mode
 	return rfq, true
 }
 
+func validateMatchedRecipients(tx *gorm.DB, rfq models.RFQ, district string, ids []uint) error {
+	var capabilities []models.Capability
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("workshop_id IN ?", ids).
+		Where("LOWER(process) = LOWER(?) AND LOWER(material) = LOWER(?)", rfq.Process, rfq.Material).
+		Order("id ASC").Find(&capabilities).Error; err != nil {
+		return err
+	}
+	matches, err := services.SearchWorkshops(tx, services.WorkshopSearchFilters{
+		Process: rfq.Process, Material: rfq.Material, District: district,
+	})
+	if err != nil {
+		return err
+	}
+	matched := make(map[uint]bool, len(matches))
+	for _, match := range matches {
+		matched[match.ID] = true
+	}
+	for _, id := range ids {
+		if !matched[id] {
+			return errWorkshopNotMatched
+		}
+	}
+	return nil
+}
+
 func (h *Handler) createRFQInvitations(w http.ResponseWriter, r *http.Request) {
 	user, ok := h.activeInvitationUser(w, r, models.RoleBuyer)
 	if !ok {
@@ -226,12 +255,13 @@ func (h *Handler) createRFQInvitations(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "district must be at most 100 characters")
 		return
 	}
-	if len(req.WorkshopIDs) == 0 || len(req.WorkshopIDs) > 100 {
+	ids := slices.Concat(req.WorkshopIDs, req.ShortlistedWorkshopIDs)
+	if len(ids) == 0 || len(ids) > 100 {
 		writeError(w, http.StatusBadRequest, "select between 1 and 100 workshops")
 		return
 	}
-	workshopSet := make(map[uint]struct{}, len(req.WorkshopIDs))
-	for _, workshopID := range req.WorkshopIDs {
+	workshopSet := make(map[uint]struct{}, len(ids))
+	for _, workshopID := range ids {
 		if workshopID == 0 {
 			writeError(w, http.StatusBadRequest, "invalid workshop id")
 			return
@@ -258,8 +288,8 @@ func (h *Handler) createRFQInvitations(w http.ResponseWriter, r *http.Request) {
 			return errRFQNotAvailableForInvitations
 		}
 
-		sortedWorkshopIDs := append([]uint(nil), req.WorkshopIDs...)
-		sort.Slice(sortedWorkshopIDs, func(i, j int) bool { return sortedWorkshopIDs[i] < sortedWorkshopIDs[j] })
+		sortedWorkshopIDs := slices.Clone(ids)
+		slices.Sort(sortedWorkshopIDs)
 		var selectedWorkshops []models.Workshop
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			Where("id IN ?", sortedWorkshopIDs).Order("id ASC").
@@ -293,33 +323,26 @@ func (h *Handler) createRFQInvitations(w http.ResponseWriter, r *http.Request) {
 				return errWorkshopNotMatched
 			}
 		}
-		var matchingCapabilities []models.Capability
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Where("workshop_id IN ?", sortedWorkshopIDs).
-			Where("LOWER(process) = LOWER(?) AND LOWER(material) = LOWER(?)", rfq.Process, rfq.Material).
-			Order("id ASC").Find(&matchingCapabilities).Error; err != nil {
-			return err
+		if len(req.ShortlistedWorkshopIDs) > 0 {
+			var saved []models.Shortlist
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				Where("buyer_id = ? AND workshop_id IN ?", user.ID, req.ShortlistedWorkshopIDs).
+				Order("id ASC").Find(&saved).Error; err != nil {
+				return err
+			}
+			if len(saved) != len(req.ShortlistedWorkshopIDs) {
+				return errWorkshopNotShortlisted
+			}
 		}
-
-		matches, err := services.SearchWorkshops(tx, services.WorkshopSearchFilters{
-			Process: rfq.Process, Material: rfq.Material, District: req.District,
-		})
-		if err != nil {
-			return err
-		}
-		matchedIDs := make(map[uint]struct{}, len(matches))
-		for _, match := range matches {
-			matchedIDs[match.ID] = struct{}{}
-		}
-		for _, workshopID := range req.WorkshopIDs {
-			if _, matched := matchedIDs[workshopID]; !matched {
-				return errWorkshopNotMatched
+		if len(req.WorkshopIDs) > 0 {
+			if err := validateMatchedRecipients(tx, rfq, req.District, req.WorkshopIDs); err != nil {
+				return err
 			}
 		}
 
 		var existing int64
 		if err := tx.Model(&models.RFQInvitation{}).
-			Where("rfq_id = ? AND workshop_id IN ?", rfq.ID, req.WorkshopIDs).
+			Where("rfq_id = ? AND workshop_id IN ?", rfq.ID, ids).
 			Count(&existing).Error; err != nil {
 			return err
 		}
@@ -327,8 +350,8 @@ func (h *Handler) createRFQInvitations(w http.ResponseWriter, r *http.Request) {
 			return errInvitationAlreadyExists
 		}
 
-		created = make([]models.RFQInvitation, 0, len(req.WorkshopIDs))
-		for _, workshopID := range req.WorkshopIDs {
+		created = make([]models.RFQInvitation, 0, len(ids))
+		for _, workshopID := range ids {
 			created = append(created, models.RFQInvitation{
 				RFQID: rfq.ID, WorkshopID: workshopID, Status: models.InvitePending,
 			})
@@ -351,6 +374,8 @@ func (h *Handler) createRFQInvitations(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusConflict, "RFQ is not accepting invitations")
 		case errors.Is(err, errWorkshopNotMatched):
 			writeError(w, http.StatusBadRequest, "all workshops must be approved and match the RFQ")
+		case errors.Is(err, errWorkshopNotShortlisted):
+			writeError(w, http.StatusBadRequest, err.Error())
 		case errors.Is(err, errInvitationAlreadyExists):
 			writeError(w, http.StatusConflict, "one or more workshops have already been invited")
 		default:

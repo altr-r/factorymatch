@@ -20,33 +20,20 @@ inspection, and delivery.
 
 ## Current status
 
-The backend is partially implemented (51 routes mounted, including
-`OPTIONS /api/`, `/healthz`, and static uploads). The frontend structure is
-in place: Tailwind v4, React Router, and TanStack Query are wired, with a
-route registry and shared layout components. Capability catalogue, RFQ
-invitation, and clarification pages call their APIs, but frontend sign-in and
-session restoration are not wired yet, so those pages are not reachable
-end-to-end through normal sign-in. Most other feature routes remain page
-shells.
+Buyers, manufacturers, and administrators sign in through the same app.
+The sourcing workflow runs from approved workshop profiles through RFQs and
+supplier awards to production milestones.
 
-| Feature | Status |
-| ------- | ------ |
-| C.1 Registration & login | Done |
-| C.2 Admin verification & access management | Done (verification documents deferred) |
-| 1.1 Buyer organization profile (+ RFQ/order history) | Done |
-| 1.2 Manufacturer workshop profile + photos | Done |
-| 1.3 Capability catalogue | Partial (catalogue API and page; app sign-in UI remains unwired) |
-| 1.4 Workshop search | Done |
-| 1.5 Workshop shortlisting | Done |
-| Module 2 (2.1–2.5 RFQ creation, drawings, matching, clarifications, status) | Partial (2.1, 2.3, 2.4, and 2.5 backends; drawings remain planned; frontend auth remains unwired) |
-| 3.3 Quotation comparison | Done |
-| 3.1, 3.2, 3.4, 3.5 (quotation submission/revision, award, order generation) | Not started |
-| Module 4 (4.1–4.5 samples, milestones, inspections, delivery, dashboard) | Not started |
-| Frontend pages | Capability, invitation, and clarification pages are API-wired but frontend-partial until sign-in/session restoration lands; remaining routes mostly shells |
+| Feature | Where to use it |
+| ------- | --------------- |
+| 1.5 Workshop shortlisting | Save workshops from `/search` or their profiles, manage `/shortlist`, and invite saved workshops from an open RFQ. |
+| 2.5 RFQ status and deadline management | Draft and publish from `/rfqs`. The RFQ detail shows the quotation deadline and lets the buyer close or cancel the request. |
+| 3.3 Quotation comparison | Accepted invitees submit and revise offers. Buyers choose an RFQ from `/quotations` to compare latest versions side by side. |
+| 3.4 Supplier selection and award confirmation | Confirm an eligible offer on the comparison page. The supplier sees their own outcome and the winner can confirm the order in `/orders`. |
+| 4.2 Production milestones | Open a confirmed order at `/production/milestones`. Manufacturers maintain progress and buyers review it. Buyers can review a sample where a stage requires approval. |
 
-Note: buyer RFQ/order history and quotation comparison return real data only
-once Module 2/3 endpoints exist to create RFQs, quotations, and orders; until
-then they work against seeded database rows.
+Supplier award email uses optional Resend settings. See [supplier award
+configuration](backend/docs/supplier-award.md).
 
 ## Layout
 
@@ -57,7 +44,7 @@ factorymatch/
     cmd/server/        entry point
     internal/          config, db, models, auth, middleware, services, handlers
   frontend/            React + Vite app — see frontend/README.md
-    src/               App.jsx, main.jsx, index.css (starter page for now)
+    src/               React workspace, routes, and features
 ```
 
 ## Run it locally
@@ -73,13 +60,13 @@ cd backend
 export DATABASE_URL="postgres://factorymatch:factorymatch@localhost:5432/factorymatch?sslmode=disable"
 export JWT_SECRET="change-me-for-local-dev"
 export FRONTEND_ORIGIN="http://localhost:5173"
+export LISTEN_HOST="127.0.0.1"
 go run ./cmd/server        # http://localhost:8080, GET /healthz
 ```
 
-The backend reads configuration from environment variables only; it does not
-load a `.env` file automatically. `backend/.env.example` documents the
-variables. Without `DATABASE_URL` the server still starts and answers
-`/healthz`, but database-backed routes return 503.
+The backend reads process environment variables and local `.env` files.
+`backend/.env.example` documents the settings. Without `DATABASE_URL`,
+`/healthz` is available and database-backed routes return 503.
 
 ```bash
 # 3. Frontend (terminal 2, from the repo root)
@@ -88,6 +75,12 @@ cp .env.example .env       # VITE_API_URL=http://localhost:8080
 npm install
 npm run dev                # http://localhost:5173
 ```
+
+For a fresh local database, register the workshop owner and submit a profile
+from **My workshop**. To bootstrap the first administrator, register the
+dedicated admin account, set `INITIAL_ADMIN_EMAIL` to that address, and
+restart the API. Sign back in as that account and approve the workshop in
+**Workshop verification**. The buyer can then find it in search.
 
 ## Contributing
 

@@ -6,9 +6,38 @@ import AuthPage from './pages/AuthPage.jsx'
 import AccountStatusPage from './pages/AccountStatusPage.jsx'
 import Home from './pages/Home.jsx'
 import RFQDetailPage from './features/rfq-status/RFQDetailPage.jsx'
+import { RFQEditorPage, RFQListPage } from './features/rfq-status/RFQPages.jsx'
+import ProductionMilestonesPage from './features/production-milestones/ProductionMilestonesPage.jsx'
+import OrdersPage from './features/production-milestones/OrdersPage.jsx'
 import CapabilitiesPage from './features/capabilities/CapabilitiesPage.jsx'
 import ManufacturerInvitationsPage from './features/rfq-invitations/ManufacturerInvitationsPage.jsx'
+import SupplierComparisonPage from './features/supplier-award/SupplierComparisonPage.jsx'
+import { ShortlistPage, WorkshopProfilePage, WorkshopSearchPage } from './features/shortlist/WorkshopDiscovery.jsx'
+import { MyWorkshopPage, WorkshopVerificationPage } from './features/shortlist/WorkshopOnboarding.jsx'
 import { appRoutes, authRoutes } from './routes/registry.js'
+
+const pages = {
+  account: <AccountStatusPage />,
+  search: <WorkshopSearchPage />,
+  'workshop-profile': <WorkshopProfilePage />,
+  shortlist: <ShortlistPage />,
+  buyer: <Navigate to="/rfqs" replace />,
+  rfqs: <RFQListPage />,
+  'rfq-create': <RFQEditorPage />,
+  'rfq-edit': <RFQEditorPage />,
+  'rfq-detail': <RFQDetailPage />,
+  quotations: <RFQListPage comparison />,
+  'quotation-compare': <SupplierComparisonPage />,
+  orders: <OrdersPage />,
+  manufacturer: <Navigate to="/my-workshop" replace />,
+  'my-workshop': <MyWorkshopPage />,
+  'manufacturer-invitations': <ManufacturerInvitationsPage />,
+  capabilities: <CapabilitiesPage />,
+  production: <Navigate to="/production/milestones" replace />,
+  'production-milestones': <ProductionMilestonesPage />,
+  admin: <Navigate to="/admin/verification" replace />,
+  verification: <WorkshopVerificationPage />,
+}
 
 export default function App() {
   return (
@@ -18,31 +47,11 @@ export default function App() {
         <Route key={route.id} path={route.path} element={<AuthPage route={route} />} />
       ))}
       <Route element={<AppShell />}>
-        {appRoutes.map((route) => (
-          <Route
-            key={route.id}
-            path={route.path}
-            element={
-              route.roles.length ? (
-                <ProtectedRoute roles={route.roles}>
-                  {route.id === 'account' ? (
-                    <AccountStatusPage />
-                  ) : route.id === 'rfq-detail' ? (
-                    <RFQDetailPage />
-                  ) : route.id === 'capabilities' ? (
-                    <CapabilitiesPage />
-                  ) : route.id === 'manufacturer-invitations' ? (
-                    <ManufacturerInvitationsPage />
-                  ) : (
-                    <PageShell route={route} />
-                  )}
-                </ProtectedRoute>
-              ) : (
-                <PageShell route={route} />
-              )
-            }
-          />
-        ))}
+        {appRoutes.map((route) => {
+          const page = pages[route.id] || <PageShell route={route} />
+          const element = route.roles.length ? <ProtectedRoute roles={route.roles}>{page}</ProtectedRoute> : page
+          return <Route key={route.id} path={route.path} element={element} />
+        })}
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

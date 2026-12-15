@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { AuthContext } from './auth-context.js'
 import {
   getCurrentUser,
@@ -27,23 +28,26 @@ function storeToken(token) {
 }
 
 export function AuthProvider({ children }) {
+  const queryClient = useQueryClient()
   const [user, setUser] = useState(null)
   const [token, setToken] = useState(readStoredToken)
   const [loading, setLoading] = useState(() => Boolean(readStoredToken()))
 
   const clearSession = useCallback(() => {
+    queryClient.clear()
     storeToken(null)
     setToken(null)
     setUser(null)
-  }, [])
+  }, [queryClient])
 
   const establishSession = useCallback(({ user: nextUser, token: nextToken }) => {
+    queryClient.clear()
     storeToken(nextToken)
     setToken(nextToken)
     setUser(nextUser)
     setLoading(false)
     return nextUser
-  }, [])
+  }, [queryClient])
 
   useEffect(() => {
     const storedToken = readStoredToken()

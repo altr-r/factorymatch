@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"net"
 	"net/http"
 
 	"factorymatch/internal/config"
@@ -11,6 +12,9 @@ import (
 
 func main() {
 	cfg := config.Load()
+	if err := cfg.ValidateEmail(); err != nil {
+		log.Fatal(err)
+	}
 
 	database, err := db.Open(cfg.DatabaseURL)
 	if err != nil {
@@ -34,6 +38,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	handlers.RegisterRoutes(mux, database, cfg)
-	log.Printf("listening on: %s", cfg.Port)
-	log.Fatal(http.ListenAndServe(":"+cfg.Port, mux))
+	address := net.JoinHostPort(cfg.ListenHost, cfg.Port)
+	log.Printf("listening on %s", address)
+	log.Fatal(http.ListenAndServe(address, mux))
 }

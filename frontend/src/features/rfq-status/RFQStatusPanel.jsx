@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestRFQStatus } from './api.js'
+import { buyerRFQKey, buyerRFQsKey } from './rfqQueries.js'
 
 const statusStyles = {
   draft: 'bg-slate-100 text-slate-700',
@@ -30,7 +31,14 @@ export default function RFQStatusPanel({ rfqId, accessToken, buyerId, baseUrl })
   })
   const mutation = useMutation({
     mutationFn: (action) => requestRFQStatus({ rfqId, accessToken, baseUrl, action }),
-    onSuccess: (data) => queryClient.setQueryData(queryKey, data),
+    onSuccess: async (data) => {
+      queryClient.setQueryData(queryKey, data)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: buyerRFQKey(buyerId, rfqId) }),
+        queryClient.invalidateQueries({ queryKey: buyerRFQsKey(buyerId) }),
+        queryClient.invalidateQueries({ queryKey: ['rfq-matches', buyerId, rfqId] }),
+      ])
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
   })
   const data = query.data

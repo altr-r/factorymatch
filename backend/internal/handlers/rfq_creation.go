@@ -27,6 +27,16 @@ type rfqDraftRequest struct {
 	Deadline            time.Time `json:"deadline"`
 }
 
+func (h *Handler) getBuyerRFQ(w http.ResponseWriter, r *http.Request) {
+	user, ok := h.activeInvitationUser(w, r, models.RoleBuyer)
+	if !ok {
+		return
+	}
+	if rfq, ok := h.loadOwnedRFQ(w, r, user); ok {
+		writeJSON(w, http.StatusOK, rfq)
+	}
+}
+
 // createRFQDraft creates a draft RFQ for
 // the authenticated buyer.
 func (h *Handler) createRFQDraft(w http.ResponseWriter, r *http.Request) {

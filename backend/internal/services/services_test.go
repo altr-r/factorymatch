@@ -110,6 +110,7 @@ func TestSearchWorkshops(t *testing.T) {
 			VerificationStatus: "approved",
 		},
 		{
+			UserID:             owner.ID,
 			Name:               "FAC3 Workshop B " + suffix,
 			Address:            "Different Address",
 			OperatingLocations: district,
@@ -118,6 +119,7 @@ func TestSearchWorkshops(t *testing.T) {
 			VerificationStatus: "approved",
 		},
 		{
+			UserID:             owner.ID,
 			Name:               "FAC3 Pending Workshop " + suffix,
 			Address:            district,
 			OperatingLocations: district,
@@ -126,6 +128,7 @@ func TestSearchWorkshops(t *testing.T) {
 			VerificationStatus: "pending",
 		},
 		{
+			UserID:             owner.ID,
 			Name:               "FAC3 Workshop D " + suffix,
 			Address:            "Unrelated Address",
 			OperatingLocations: "Unrelated Location",

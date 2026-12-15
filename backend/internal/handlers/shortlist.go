@@ -7,11 +7,10 @@
 package handlers
 
 import (
-	"errors"
 	"net/http"
 	"strconv"
 
-	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"factorymatch/internal/models"
 )
@@ -71,6 +70,10 @@ func (h *Handler) addShortlist(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
+	if req.WorkshopID == 0 {
+		writeError(w, http.StatusBadRequest, "workshop_id is required")
+		return
+	}
 	var ws models.Workshop
 	if err := h.DB.First(&ws, req.WorkshopID).Error; err != nil {
 		writeError(w, http.StatusNotFound, "workshop not found")
@@ -80,17 +83,20 @@ func (h *Handler) addShortlist(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "only verified workshops can be shortlisted")
 		return
 	}
-	var existing models.Shortlist
-	if err := h.DB.Where("buyer_id = ? AND workshop_id = ?", user.ID, req.WorkshopID).First(&existing).Error; err == nil {
-		writeJSON(w, http.StatusOK, existing)
-		return
-	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
-		writeError(w, http.StatusInternalServerError, "database error")
+	entry := models.Shortlist{BuyerID: user.ID, WorkshopID: req.WorkshopID}
+	insert := h.DB.WithContext(r.Context()).Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: "buyer_id"}, {Name: "workshop_id"}}, DoNothing: true,
+	}).Create(&entry)
+	if insert.Error != nil {
+		writeError(w, http.StatusInternalServerError, "could not save shortlist entry")
 		return
 	}
-	entry := models.Shortlist{BuyerID: user.ID, WorkshopID: req.WorkshopID}
-	if err := h.DB.Create(&entry).Error; err != nil {
-		writeError(w, http.StatusInternalServerError, "could not save shortlist entry")
+	if insert.RowsAffected == 0 {
+		if err := h.DB.WithContext(r.Context()).Where("buyer_id = ? AND workshop_id = ?", user.ID, req.WorkshopID).First(&entry).Error; err != nil {
+			writeError(w, http.StatusConflict, "shortlist changed, refresh and try again")
+			return
+		}
+		writeJSON(w, http.StatusOK, entry)
 		return
 	}
 	writeJSON(w, http.StatusCreated, entry)
