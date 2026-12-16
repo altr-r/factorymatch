@@ -163,3 +163,51 @@ export function createManufacturerClarification(invitationId, message) {
     },
   );
 }
+
+export async function requestForm(path, formData) {
+  const token = localStorage.getItem("token");
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+  } catch (error) {
+    throw new Error(
+      "Could not reach the FactoryMatch server. Check that the backend is running and try again.",
+      { cause: error },
+    );
+  }
+  const text = await response.text();
+  let payload = null;
+  if (text) {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      payload = null;
+    }
+  }
+  if (!response.ok) {
+    const error = new Error(payload?.error || `Request failed (${response.status})`);
+    error.status = response.status;
+    throw error;
+  }
+  return payload;
+}
+
+export function listRFQDrawings(rfqId) {
+  return request(`/api/rfqs/${rfqId}/drawings`);
+}
+
+export function uploadRFQDrawing(rfqId, file, name, note) {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("name", name);
+  if (note) form.append("note", note);
+  return requestForm(`/api/buyer/rfqs/${rfqId}/drawings`, form);
+}
+
+export function getRFQDrawingDownloadUrl(rfqId, drawingId) {
+  return request(`/api/rfqs/${rfqId}/drawings/${drawingId}/download-url`);
+}

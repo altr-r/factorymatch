@@ -6,6 +6,7 @@ import RFQStatusPanel from './RFQStatusPanel.jsx'
 import RFQInvitationPanel from '../rfq-invitations/RFQInvitationPanel.jsx'
 import BuyerClarificationsPanel from '../rfq-clarifications/BuyerClarificationsPanel.jsx'
 import SupplierAwardPanel from '../supplier-award/SupplierAwardPanel.jsx'
+import DrawingsPanel from '../rfq-drawings/DrawingsPanel.jsx'
 import { buyerRFQKey, buyerRFQsKey, getBuyerRFQ, publishBuyerRFQ } from './rfqQueries.js'
 import { rfqPublishChecks } from './rfqPublishChecks.js'
 import { displayDateTime } from '../../services/dates.js'
@@ -63,8 +64,8 @@ function BuyerRFQDetail({ id, user, token }) {
               <h3 className="text-sm font-medium text-muted">Special instructions</h3>
               <p className="mt-1 whitespace-pre-wrap leading-7 text-ink">{record.special_instructions || 'Not specified'}</p>
             </div>
-            <p className="mt-4 text-sm text-muted">Technical drawings and revision history are managed from the RFQ drawing workspace when files are attached.</p>
           </section>
+          <DrawingsPanel rfqId={id} canUpload />
           {record.status === 'draft' && (
             <section aria-label="Publish RFQ" className="rounded-2xl border border-line bg-white p-6">
               <h2 className="text-xl font-semibold text-navy">Publish RFQ</h2>
@@ -97,6 +98,7 @@ export default function RFQDetailPage() {
   if (user.role === 'buyer') return <BuyerRFQDetail key={`${user.id}:${id}`} id={id} user={user} token={token} />
   return (
     <WorkspaceContent title={`RFQ #${id}`} actions={<Link className="btn btn-secondary" to="/manufacturer/invitations">RFQ invitations</Link>}>
+      <DrawingsPanel rfqId={id} canUpload={false} />
       <SupplierAwardPanel key={`${user.id}:${id}`} rfqId={id} user={user} accessToken={token} />
     </WorkspaceContent>
   )
