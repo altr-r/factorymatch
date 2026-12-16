@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { RequestError } from '../../components/WorkspaceContent.jsx'
+import { useToast } from '../../components/toast-context.js'
 import { displayDateTime } from '../../services/dates.js'
 import { requestRFQStatus } from '../rfq-status/api.js'
 import { buyerRFQKey, buyerRFQsKey } from '../rfq-status/rfqQueries.js'
@@ -70,6 +71,8 @@ function QuotationComparison({ rows, choice, canSelect, setChoice, awardedQuotat
 export default function SupplierAwardPanel({ rfqId, user, accessToken, baseUrl }) {
   const client = useQueryClient()
   const [choice, setChoice] = useState(null)
+  const [reviewingAward, setReviewingAward] = useState(false)
+  const notify = useToast()
   const buyer = user?.role === 'buyer'
   const ready = Boolean(accessToken && user?.id && (buyer || user?.role === 'manufacturer') && /^[1-9]\d*$/.test(String(rfqId)))
   const params = { rfqId, accessToken, baseUrl }
@@ -91,7 +94,7 @@ export default function SupplierAwardPanel({ rfqId, user, accessToken, baseUrl }
   })
   const mutation = useMutation({
     mutationFn: (quotationId) => requestAward({ ...params, action: 'select', quotationId }),
-    onSuccess: (saved) => { client.setQueryData(awardKey, saved); setChoice(null) },
+    onSuccess: (saved) => { client.setQueryData(awardKey, saved); setChoice(null); setReviewingAward(false); notify('Supplier award confirmed.') },
     onSettled: () => Promise.all([
       statusKey, compareKey, awardKey, buyerRFQKey(user.id, rfqId), buyerRFQsKey(user.id), ['production-orders'],
     ].map((queryKey) => client.invalidateQueries({ queryKey }))),
@@ -104,9 +107,7 @@ export default function SupplierAwardPanel({ rfqId, user, accessToken, baseUrl }
   const summary = mutation.data?.email_notifications
 
   function confirmAward() {
-    if (canSelect && selected && window.confirm(`Award this RFQ to ${selected.manufacturer_name} for ${money.format(selected.quoted_total_bdt)}? The selection is final.`)) {
-      mutation.mutate(selected.quotation_id)
-    }
+    if (canSelect && selected) mutation.mutate(selected.quotation_id)
   }
 
   return (
@@ -126,10 +127,30 @@ export default function SupplierAwardPanel({ rfqId, user, accessToken, baseUrl }
           : <QuotationComparison rows={rows} choice={choice} canSelect={canSelect} setChoice={setChoice}
               awardedQuotation={result?.award?.quotation_id} rfqId={rfqId} />
       )}
-      {buyer && canAward && rows.some(eligible) && (
-        <button type="button" className="btn btn-primary disabled:opacity-50" disabled={!canSelect || !selected} onClick={confirmAward}>
-          {mutation.isPending ? 'Confirming…' : 'Confirm supplier award'}
+      {buyer && canAward && rows.some(eligible) && !reviewingAward && (
+        <button type="button" className="btn btn-primary transition-transform duration-150 ease-out active:scale-[0.97] disabled:opacity-50 motion-reduce:transition-none"
+          disabled={!canSelect || !selected} onClick={() => setReviewingAward(true)}>
+          Review supplier award
         </button>
+      )}
+      {buyer && canAward && reviewingAward && selected && (
+        <div className="rounded-xl border border-line bg-cloud p-5" role="group" aria-label="Confirm supplier award">
+          <h3 className="font-semibold text-navy">Award this RFQ to {selected.manufacturer_name}?</h3>
+          <p className="mt-2 text-sm text-muted">
+            {money.format(selected.quoted_total_bdt)} · {selected.proposed_quantity} units · {selected.lead_time_days} days lead time.
+            The selection is final and creates a manufacturing order for both parties to review.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary transition-transform duration-150 ease-out active:scale-[0.97] disabled:opacity-50 motion-reduce:transition-none"
+              disabled={!canSelect || mutation.isPending} onClick={confirmAward}>
+              {mutation.isPending ? 'Confirming award…' : 'Confirm award'}
+            </button>
+            <button type="button" className="btn btn-secondary transition-transform duration-150 ease-out active:scale-[0.97] disabled:opacity-50 motion-reduce:transition-none"
+              disabled={mutation.isPending} onClick={() => setReviewingAward(false)}>
+              Back
+            </button>
+          </div>
+        </div>
       )}
       {result && (
         <div className="space-y-2 rounded-xl bg-cloud p-5" role="status">
@@ -138,7 +159,7 @@ export default function SupplierAwardPanel({ rfqId, user, accessToken, baseUrl }
               result.outcome === 'selected' ? 'Your quotation was selected' : 'Supplier award confirmed'}
           </h3>
           {result.award && <p>{result.manufacturer_name} · Quotation #{result.award.quotation_id} · {displayDateTime(result.award.created_at)}</p>}
-          {result.order_id && <Link className="text-link" to="/orders">View manufacturing order #{result.order_id}</Link>}
+          {result.order_id && <Link className="text-link" to={`/orders?order=${result.order_id}`}>View manufacturing order #{result.order_id}</Link>}
           {buyer && result.award && !result.order_id && (
             <button type="button" className="btn btn-secondary" disabled={mutation.isPending}
               onClick={() => mutation.mutate(result.award.quotation_id)}>Create manufacturing order</button>

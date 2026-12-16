@@ -11,6 +11,10 @@ export async function listOrders(options) {
   return data
 }
 
+export function getOrder(orderId, options) {
+  return request(`/api/orders/${id(orderId)}`, options)
+}
+
 export async function listMilestones(orderId, options) {
   const data = await request(`/api/orders/${id(orderId)}/milestones`, options)
   if (!Array.isArray(data)) throw new Error('Unexpected milestone list.')
