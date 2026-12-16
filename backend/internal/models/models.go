@@ -264,6 +264,21 @@ type Sample struct {
 	UpdatedAt     time.Time `json:"updated_at"`
 }
 
+// SamplePhoto is one private Cloudinary photo attached to a 4.1 sample.
+type SamplePhoto struct {
+	ID                 uint      `gorm:"primaryKey" json:"id"`
+	SampleID           uint      `gorm:"index;not null" json:"sample_id"`
+	OriginalFilename   string    `gorm:"size:255" json:"original_filename"`
+	ContentType        string    `gorm:"size:100" json:"content_type"`
+	SizeBytes          int64     `json:"size_bytes"`
+	UploadedByID       uint      `gorm:"index" json:"uploaded_by_id"`
+	CloudinaryPublicID string    `gorm:"size:512;uniqueIndex" json:"-"`
+	ResourceType       string    `gorm:"size:20" json:"resource_type"`
+	DeliveryType       string    `gorm:"size:20" json:"delivery_type"`
+	Format             string    `gorm:"size:10" json:"format"`
+	CreatedAt          time.Time `json:"created_at"`
+}
+
 // Milestone is a 4.2 planned production stage.
 type Milestone struct {
 	ID                     uint       `gorm:"primaryKey" json:"id"`

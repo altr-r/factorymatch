@@ -217,6 +217,8 @@ func (h *Handler) registerRoutes(mux *http.ServeMux, cfg config.Config) {
 	mux.Handle("GET /api/orders/{id}", chain(h.getManufacturingOrder, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
 	mux.Handle("PATCH /api/orders/{id}/confirm", chain(h.confirmManufacturingOrder, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
 	mux.Handle("GET /api/orders/{id}/samples", chain(h.getLatestOrderSample, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
+	mux.Handle("GET /api/orders/{id}/samples/history", chain(h.listOrderSamples, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
+	mux.Handle("GET /api/orders/{id}/samples/{sampleId}/photos/{photoId}/download-url", chain(h.downloadSamplePhotoURL, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
 	mux.Handle("POST /api/orders/{id}/samples", chain(h.submitOrderSample, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 	mux.Handle("PATCH /api/orders/{id}/samples/{sampleId}", chain(h.reviewOrderSample, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
 	// 4.2 Production Milestone Tracking (order participants; manufacturer writes).

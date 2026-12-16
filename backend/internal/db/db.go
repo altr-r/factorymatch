@@ -36,6 +36,7 @@ func Migrate(db *gorm.DB) error {
 		&models.SupplierAward{},
 		&models.ManufacturingOrder{},
 		&models.Sample{},
+		&models.SamplePhoto{},
 		&models.Milestone{},
 		&models.Inspection{},
 		&models.Delivery{},
