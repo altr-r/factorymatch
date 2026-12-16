@@ -11,10 +11,13 @@ function PhotoButton({ orderId, sampleId, photo }) {
   async function openPhoto() {
     setPending(true)
     setError(null)
+    const tab = window.open('', '_blank')
     try {
       const result = await request(`/api/orders/${orderId}/samples/${sampleId}/photos/${photo.id}/download-url`)
-      window.open(result.download_url, '_blank', 'noopener,noreferrer')
+      if (tab) tab.location.href = result.download_url
+      else window.location.href = result.download_url
     } catch (caught) {
+      tab?.close()
       setError(caught)
     } finally {
       setPending(false)
