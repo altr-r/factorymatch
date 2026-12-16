@@ -2,9 +2,9 @@
 
 FactoryMatch is a B2B manufacturing sourcing platform for Bangladesh, built by
 CSE471 Group 8. Buyers publish requests for quotation (RFQs), verified
-manufacturers respond with quotations, and accepted quotations become
-manufacturing orders that are tracked through sampling, production,
-inspection, and delivery.
+manufacturers respond with quotations, and awarded quotations become
+manufacturing orders that both parties review and confirm before production
+tracking begins.
 
 ## Tech stack
 
@@ -16,32 +16,41 @@ inspection, and delivery.
 | Routing / server state | React Router 7, TanStack Query 5 |
 | Database | PostgreSQL 16 |
 | ORM | GORM |
-| Auth | bcrypt passwords, HMAC-SHA256 JWT (24 h) |
+| Auth | bcrypt passwords, HMAC-SHA256 JWT (24 h), token-version revocation |
+| Drawing storage | Cloudinary authenticated raw assets |
+| Email | Resend (optional; award and password-reset email) |
 
 ## Current status
 
-Buyers, manufacturers, and administrators sign in through the same app.
-The sourcing workflow runs from approved workshop profiles through RFQs and
-supplier awards to production milestones.
+Buyers, manufacturers, and administrators use the same app. The implemented
+workflow covers registration and account recovery, administrator workshop
+verification and user-access management, workshop profiles and capabilities,
+workshop search and shortlisting, RFQ creation and status management, technical
+drawing revisions, matching and invitations, clarifications, quotation
+submission and comparison, supplier award, manufacturing-order review and
+confirmation, sample approval, and production milestones.
 
-| Feature | Where to use it |
-| ------- | --------------- |
-| 1.5 Workshop shortlisting | Save workshops from `/search` or their profiles, manage `/shortlist`, and invite saved workshops from an open RFQ. |
-| 2.5 RFQ status and deadline management | Draft and publish from `/rfqs`. The RFQ detail shows the quotation deadline and lets the buyer close or cancel the request. |
-| 3.3 Quotation comparison | Accepted invitees submit and revise offers. Buyers choose an RFQ from `/quotations` to compare latest versions side by side. |
-| 3.4 Supplier selection and award confirmation | Confirm an eligible offer on the comparison page. The supplier sees their own outcome and the winner can confirm the order in `/orders`. |
-| 4.2 Production milestones | Open a confirmed order at `/production/milestones`. Manufacturers maintain progress and buyers review it. Buyers can review a sample where a stage requires approval. |
+Manufacturing orders snapshot the awarded specification, including the latest
+revision of each drawing at award time. Buyer and manufacturer confirm the
+order separately; production tracking starts only after both confirm.
 
-Supplier award email uses optional Resend settings. See [supplier award
-configuration](backend/docs/supplier-award.md).
+Not yet implemented or incomplete:
+
+- 3.2 quotation revision/withdrawal workflow beyond submitting a new version
+- 4.3 quality inspection records
+- 4.4 delivery and acceptance confirmation
+- 4.5 order dashboard and performance reporting
+- Administrator supporting-document review for workshop verification
+- Sample photos and sample history in 4.1
 
 ## Layout
 
-```
+```text
 factorymatch/
   docker-compose.yml   PostgreSQL 16 for local development
   backend/             Go API — see backend/README.md
-    cmd/server/        entry point
+    cmd/server/        API entry point
+    cmd/seed/          local demo-data seed
     internal/          config, db, models, auth, middleware, services, handlers
   frontend/            React + Vite app — see frontend/README.md
     src/               React workspace, routes, and features
@@ -49,42 +58,60 @@ factorymatch/
 
 ## Run it locally
 
-Prerequisites: Go 1.25.1, Node.js (for Vite 8), Docker with Compose.
+Prerequisites: Go 1.25.1, Node.js for Vite 8, and Docker with Compose.
 
 ```bash
 # 1. Database (from the repo root)
 docker compose up -d db
 
-# 2. Backend (terminal 1, from the repo root)
+# 2. Backend configuration
+cp backend/.env.example backend/.env
+# Edit backend/.env: set DATABASE_URL and JWT_SECRET.
+# Set Cloudinary values to enable drawing upload/download.
+# Set Resend values to enable award/password-reset email.
+
+# 3. Backend (terminal 1)
 cd backend
-export DATABASE_URL="postgres://factorymatch:factorymatch@localhost:5432/factorymatch?sslmode=disable"
-export JWT_SECRET="change-me-for-local-dev"
-export FRONTEND_ORIGIN="http://localhost:5173"
-export LISTEN_HOST="127.0.0.1"
 go run ./cmd/server        # http://localhost:8080, GET /healthz
 ```
 
-The backend reads process environment variables and local `.env` files.
-`backend/.env.example` documents the settings. Without `DATABASE_URL`,
-`/healthz` is available and database-backed routes return 503.
+The backend loads `backend/.env` through godotenv. Process environment
+variables take precedence. Without `DATABASE_URL`, `/healthz` is available and
+database-backed routes return 503.
 
 ```bash
-# 3. Frontend (terminal 2, from the repo root)
+# 4. Frontend (terminal 2, from the repo root)
 cd frontend
 cp .env.example .env       # VITE_API_URL=http://localhost:8080
 npm install
 npm run dev                # http://localhost:5173
 ```
 
-For a fresh local database, register the workshop owner and submit a profile
-from **My workshop**. To bootstrap the first administrator, register the
-dedicated admin account, set `INITIAL_ADMIN_EMAIL` to that address, and
-restart the API. Sign back in as that account and approve the workshop in
-**Workshop verification**. The buyer can then find it in search.
+## Demo data
+
+For a local demonstration, set `DATABASE_URL`, `DEMO_SEED=true`, and
+`DEMO_SEED_PASSWORD` in `backend/.env`, then run:
+
+```bash
+cd backend
+go run ./cmd/seed
+```
+
+The seed is idempotent. It creates local admin, buyer, and manufacturer
+accounts, approved workshops with capabilities, a buyer organization, and an
+open CNC machining/Aluminium RFQ matching two workshops. See
+`backend/cmd/seed/DEMO-DATA.md` for account addresses. Do not run the seed
+against production or a shared database.
+
+Without demo data, register accounts normally. To bootstrap the first
+administrator, register the dedicated admin account, set
+`INITIAL_ADMIN_EMAIL` to that address in `backend/.env`, restart the API, and
+sign in again. The administrator can then approve workshops from the
+verification queue.
 
 ## Contributing
 
-### Who owns what
+### Ownership
 
 | Area | Owner | Jira |
 | ---- | ----- | ---- |
@@ -92,14 +119,21 @@ restart the API. Sign back in as that account and approve the workshop in
 | C.2 Admin verification & access | Arafat Rahman Siam | FAC-41 |
 | 1.2 Workshop profile | Arafat Rahman Siam | FAC-6 |
 | 2.2 Technical drawing upload | Arafat Rahman Siam | FAC-36 |
+| 3.5 Manufacturing order generation | Arafat Rahman Siam | FAC-33 |
+| 4.1 Prototype/sample approval | Arafat Rahman Siam | FAC-29 |
 | 1.1 Buyer profile + history | Abdullah Al Noman | FAC-5 |
 | 1.4 Workshop search | Abdullah Al Noman | FAC-3 |
 | 2.1 RFQ creation | Abdullah Al Noman | FAC-27 |
 | 1.3 Capability catalogue | Ziaur Rahman Zia | FAC-7 |
+| 2.3 Matching & invitations | Ziaur Rahman Zia | FAC-38 |
+| 2.4 Clarifications | Ziaur Rahman Zia | FAC-37 |
 | 1.5 Shortlisting | Abrar Md. Mohtasim Mahir | FAC-4 |
+| 2.5 RFQ status/deadlines | Abrar Md. Mohtasim Mahir | FAC-34 |
+| 3.1 Quotation submission | Abrar Md. Mohtasim Mahir | FAC-30 |
+| 3.4 Supplier award | Abrar Md. Mohtasim Mahir | FAC-35 |
+| 4.2 Production milestones | Abrar Md. Mohtasim Mahir | FAC-32 |
 
-Remaining Module 2–4 cards are on the Jira board, mostly unassigned. Work
-only on your own area; if a change touches someone else's feature, talk to
+Work only on your own area; if a change touches someone else's feature, talk to
 them first.
 
 ### Branch workflow
@@ -115,8 +149,8 @@ git switch -c feature/FAC-36-drawing-upload
 | Kind | Format | Example |
 | ---- | ------ | ------- |
 | Feature | `feature/<Jira-key>-<short-name>` | `feature/FAC-36-drawing-upload` |
-| Fix | `fix/<Jira-key>-<short-name>` | `fix/FAC-18-login-401-message` |
-| Docs | `docs/<short-name>` | `docs/readme-backend-setup` |
+| Fix | `fix/<short-name>` | `fix/role-aware-navigation` |
+| Docs | `docs/<short-name>` | `docs/update-readme` |
 
 One branch per feature or fix.
 
@@ -132,16 +166,15 @@ cd ../frontend && npm run lint && npm run build
 
 ```bash
 git add <only the files you changed>
-git commit -m "feat(backend): add drawing upload (FAC-36)"
-git push -u origin feature/FAC-36-drawing-upload
+git commit -m "docs: update project README"
+git push -u origin docs/update-readme
 ```
 
 Open a pull request to `main` on GitHub. In the description, write what the
-change does, the Jira card, and how you tested it. Ask one teammate to review
-before merging. After merge, delete the branch locally and on GitHub.
+change does, the Jira card if any, and how you tested it.
 
 ### Rules
 
 - Never commit `.env`, `node_modules/`, `dist/`, or `uploads/`.
-- Keep PRs small: one feature, one review.
+- Keep PRs small: one feature or fix per PR.
 - Don't rewrite history on `main` (no force-push).
