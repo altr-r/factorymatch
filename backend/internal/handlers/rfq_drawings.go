@@ -38,6 +38,7 @@ type drawingStorage interface {
 	Upload(ctx context.Context, req cloudinary.UploadRequest) (cloudinary.UploadResult, error)
 	Destroy(ctx context.Context, publicID string) error
 	DownloadURL(publicID, format string, expiresAt time.Time) (string, error)
+	ViewURL(publicID, format string, expiresAt time.Time) (string, error)
 }
 
 type rfqDrawingResponse struct {

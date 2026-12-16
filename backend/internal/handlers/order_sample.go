@@ -288,7 +288,7 @@ func (h *Handler) downloadSamplePhotoURL(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	expiresAt := time.Now().Add(samplePhotoDownloadTTL).UTC()
-	downloadURL, err := h.drawingStorage.DownloadURL(photo.CloudinaryPublicID, photo.Format, expiresAt)
+	downloadURL, err := h.drawingStorage.ViewURL(photo.CloudinaryPublicID, photo.Format, expiresAt)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not create sample photo download URL")
 		return
