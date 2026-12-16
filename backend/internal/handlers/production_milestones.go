@@ -16,11 +16,18 @@ import (
 
 // A compact order projection lets both participants find their own timelines.
 type productionOrderItem struct {
-	ID                uint   `json:"id"`
-	RFQID             uint   `json:"rfq_id"`
-	Status            string `json:"status"`
-	BuyerConfirmed    bool   `json:"buyer_confirmed"`
-	WorkshopConfirmed bool   `json:"workshop_confirmed"`
+	ID                    uint   `json:"id"`
+	RFQID                 uint   `json:"rfq_id"`
+	QuotationID           uint   `json:"quotation_id"`
+	PriceBDT              int64  `json:"price_bdt"`
+	Quantity              int    `json:"quantity"`
+	SpecVersion           int    `json:"spec_version"`
+	SpecificationSnapshot string `json:"specification_snapshot"`
+	DeliveryRequirements  string `json:"delivery_requirements"`
+	AgreedDates           string `json:"agreed_dates"`
+	Status                string `json:"status"`
+	BuyerConfirmed        bool   `json:"buyer_confirmed"`
+	WorkshopConfirmed     bool   `json:"workshop_confirmed"`
 }
 
 type milestoneView struct {
@@ -70,7 +77,7 @@ func (h *Handler) listProductionOrders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items := make([]productionOrderItem, 0)
-	err := productionOrderScope(h.DB.WithContext(r.Context()), user).Select("id, rfq_id, status, buyer_confirmed, workshop_confirmed").Order("id DESC").Find(&items).Error
+	err := productionOrderScope(h.DB.WithContext(r.Context()), user).Select("id, rfq_id, quotation_id, price_bdt, quantity, spec_version, specification_snapshot, delivery_requirements, agreed_dates, status, buyer_confirmed, workshop_confirmed").Order("id DESC").Find(&items).Error
 	if err != nil {
 		writeMilestoneError(w, err)
 		return

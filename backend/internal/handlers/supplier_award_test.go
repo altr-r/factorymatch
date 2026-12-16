@@ -185,6 +185,14 @@ func TestSupplierAwardAPI(t *testing.T) {
 	if !strings.Contains(order.AgreedDates, expectedDelivery) {
 		t.Fatalf("agreed dates %q does not contain %s", order.AgreedDates, expectedDelivery)
 	}
+	detailPath := fmt.Sprintf("/api/orders/%d", got.OrderID)
+	detail := requestPath("GET", detailPath, buyer, "", 200)
+	if !strings.Contains(detail.Body.String(), `"rfq_title":"Award test"`) || !strings.Contains(detail.Body.String(), `"workshop_name":"Winner"`) || !strings.Contains(detail.Body.String(), `"specification_snapshot"`) {
+		t.Fatalf("unexpected order detail: %s", detail.Body.String())
+	}
+	requestPath("GET", detailPath, winner, "", 200)
+	requestPath("GET", detailPath, loser, "", 404)
+	requestPath("GET", detailPath, other, "", 404)
 	confirmPath := fmt.Sprintf("/api/orders/%d/confirm", got.OrderID)
 	requestPath("PATCH", confirmPath, loser, "", 404)
 	requestPath("PATCH", confirmPath, winner, "", 200)

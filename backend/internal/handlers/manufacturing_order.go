@@ -168,3 +168,55 @@ func (h *Handler) confirmManufacturingOrder(w http.ResponseWriter, r *http.Reque
 		writeJSON(w, http.StatusOK, order)
 	}
 }
+
+
+type manufacturingOrderDetail struct {
+	models.ManufacturingOrder
+	RFQTitle         string `json:"rfq_title"`
+	WorkshopName     string `json:"workshop_name"`
+	BuyerName        string `json:"buyer_name"`
+	QuotationVersion int    `json:"quotation_version"`
+	LeadTimeDays     int    `json:"lead_time_days"`
+	Conditions       string `json:"conditions"`
+}
+
+func (h *Handler) getManufacturingOrder(w http.ResponseWriter, r *http.Request) {
+	if !h.requireDB(w) {
+		return
+	}
+	user, ok := productionUser(w, r)
+	if !ok {
+		return
+	}
+	id, ok := productionID(w, r, "id")
+	if !ok {
+		return
+	}
+	database := h.DB.WithContext(r.Context())
+	var order models.ManufacturingOrder
+	if err := productionOrderScope(database, user).Where("manufacturing_orders.id = ?", id).First(&order).Error; err != nil {
+		writeMilestoneError(w, err)
+		return
+	}
+	var rfq models.RFQ
+	var workshop models.Workshop
+	var buyer models.User
+	var quote models.Quotation
+	for _, load := range []struct {
+		dest any
+		id   uint
+	}{
+		{&rfq, order.RFQID}, {&workshop, order.WorkshopID},
+		{&buyer, order.BuyerID}, {&quote, order.QuotationID},
+	} {
+		if err := database.First(load.dest, load.id).Error; err != nil {
+			writeMilestoneError(w, err)
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, manufacturingOrderDetail{
+		ManufacturingOrder: order, RFQTitle: rfq.Title, WorkshopName: workshop.Name,
+		BuyerName: buyer.Name, QuotationVersion: quote.Version,
+		LeadTimeDays: quote.LeadTimeDays, Conditions: quote.Conditions,
+	})
+}
