@@ -258,6 +258,15 @@ func (c *Client) Destroy(ctx context.Context, publicID string) error {
 // authenticated raw asset. The URL itself is a bearer link until expiry, so
 // callers must authorize the user before generating it.
 func (c *Client) DownloadURL(publicID, format string, expiresAt time.Time) (string, error) {
+	return c.privateURL(publicID, format, expiresAt, true)
+}
+
+// ViewURL creates an expiring inline-view URL for an authenticated raw asset.
+func (c *Client) ViewURL(publicID, format string, expiresAt time.Time) (string, error) {
+	return c.privateURL(publicID, format, expiresAt, false)
+}
+
+func (c *Client) privateURL(publicID, format string, expiresAt time.Time, attachment bool) (string, error) {
 	publicID = strings.TrimSpace(publicID)
 	format = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(format)), ".")
 	if publicID == "" {
@@ -271,7 +280,7 @@ func (c *Client) DownloadURL(publicID, format string, expiresAt time.Time) (stri
 	}
 
 	params := map[string]string{
-		"attachment": "true",
+		"attachment": strconv.FormatBool(attachment),
 		"expires_at": strconv.FormatInt(expiresAt.Unix(), 10),
 		"format":     format,
 		"public_id":  publicID,
