@@ -1,8 +1,12 @@
 package handlers
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"sort"
+	"strings"
 
 	"factorymatch/internal/models"
 	"gorm.io/gorm"
@@ -22,21 +26,100 @@ func awardOrder(tx *gorm.DB, award models.SupplierAward) *gorm.DB {
 // The caller locks the RFQ so a repeated award can safely recover an older
 // award's missing order without creating a duplicate or resending email.
 func ensureAwardOrder(tx *gorm.DB, rfq models.RFQ, award models.SupplierAward) (models.ManufacturingOrder, error) {
-	var order models.ManufacturingOrder
-	if err := awardOrder(tx, award).First(&order).Error; !errors.Is(err, gorm.ErrRecordNotFound) {
-		return order, err
-	}
 	var quote models.Quotation
 	if err := tx.First(&quote, award.QuotationID).Error; err != nil {
+		return models.ManufacturingOrder{}, err
+	}
+	snapshot, err := specificationSnapshot(tx, rfq, quote)
+	if err != nil {
+		return models.ManufacturingOrder{}, err
+	}
+	delivery := strings.TrimSpace(rfq.DeliveryLocation)
+	if conditions := strings.TrimSpace(quote.Conditions); conditions != "" {
+		if delivery != "" {
+			delivery += " · "
+		}
+		delivery += conditions
+	}
+	agreedDates := fmt.Sprintf("Expected delivery %s (%d days from award)",
+		award.CreatedAt.AddDate(0, 0, quote.LeadTimeDays).Format("2006-01-02"), quote.LeadTimeDays)
+
+	var order models.ManufacturingOrder
+	err = awardOrder(tx, award).First(&order).Error
+	if err == nil {
+		if order.Status != awaitingConfirmation || order.SpecificationSnapshot != "" {
+			return order, nil
+		}
+		updates := map[string]any{
+			"spec_version": quote.Version, "specification_snapshot": snapshot,
+			"delivery_requirements": delivery, "agreed_dates": agreedDates,
+			"buyer_confirmed": false,
+		}
+		if err := tx.Model(&order).Updates(updates).Error; err != nil {
+			return order, err
+		}
+		order.SpecVersion = quote.Version
+		order.SpecificationSnapshot = snapshot
+		order.DeliveryRequirements = delivery
+		order.AgreedDates = agreedDates
+		order.BuyerConfirmed = false
+		return order, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return order, err
 	}
 	order = models.ManufacturingOrder{
 		RFQID: award.RFQID, QuotationID: quote.ID, BuyerID: award.BuyerID, WorkshopID: award.WorkshopID,
-		PriceBDT: quote.PriceBDT, Quantity: quote.Quantity, DeliveryRequirements: rfq.DeliveryLocation,
-		BuyerConfirmed: true, Status: awaitingConfirmation,
+		PriceBDT: quote.PriceBDT, Quantity: quote.Quantity, SpecVersion: quote.Version,
+		SpecificationSnapshot: snapshot, DeliveryRequirements: delivery, AgreedDates: agreedDates,
+		BuyerConfirmed: false, Status: awaitingConfirmation,
 	}
-	err := tx.Create(&order).Error
+	err = tx.Create(&order).Error
 	return order, err
+}
+
+func specificationSnapshot(tx *gorm.DB, rfq models.RFQ, quote models.Quotation) (string, error) {
+	var drawings []models.RFQDrawing
+	if err := tx.Where("rfq_id = ?", rfq.ID).Order("drawing_key ASC, revision DESC").Find(&drawings).Error; err != nil {
+		return "", err
+	}
+	latest := map[string]models.RFQDrawing{}
+	for _, drawing := range drawings {
+		if current, ok := latest[drawing.DrawingKey]; !ok || drawing.Revision > current.Revision {
+			latest[drawing.DrawingKey] = drawing
+		}
+	}
+	keys := make([]string, 0, len(latest))
+	for key := range latest {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	type drawingSnapshot struct {
+		ID       uint   `json:"id"`
+		Key      string `json:"key"`
+		Name     string `json:"name"`
+		Revision int    `json:"revision"`
+	}
+	drawingRows := make([]drawingSnapshot, 0, len(keys))
+	for _, key := range keys {
+		d := latest[key]
+		drawingRows = append(drawingRows, drawingSnapshot{ID: d.ID, Key: d.DrawingKey, Name: d.Name, Revision: d.Revision})
+	}
+	payload := map[string]any{
+		"version": 1,
+		"rfq": map[string]any{
+			"title": rfq.Title, "process": rfq.Process, "material": rfq.Material,
+			"quantity": rfq.Quantity, "dimensions": rfq.Dimensions,
+			"tolerances": rfq.Tolerances, "special_instructions": rfq.SpecialInstructions,
+		},
+		"quotation": map[string]any{
+			"id": quote.ID, "version": quote.Version, "quantity": quote.Quantity,
+			"lead_time_days": quote.LeadTimeDays,
+		},
+		"drawings": drawingRows,
+	}
+	encoded, err := json.Marshal(payload)
+	return string(encoded), err
 }
 
 func (h *Handler) confirmManufacturingOrder(w http.ResponseWriter, r *http.Request) {

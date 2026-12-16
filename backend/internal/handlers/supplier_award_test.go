@@ -58,12 +58,20 @@ func TestSupplierAwardAPI(t *testing.T) {
 	ws2 := models.Workshop{UserID: loser.ID, Name: "Loser", Verified: true, VerificationStatus: "approved"}
 	create(&ws2)
 	now := time.Now()
-	rfq := models.RFQ{BuyerID: buyer.ID, Title: "Award test", Status: models.RFQClosed, Deadline: now.Add(-time.Hour)}
+	rfq := models.RFQ{BuyerID: buyer.ID, Title: "Award test", Process: "CNC machining", Material: "Aluminium", Quantity: 10, Dimensions: "100 x 50 x 10 mm", Tolerances: "+/- 0.1 mm", SpecialInstructions: "Deburr edges", DeliveryLocation: "Dhaka", Status: models.RFQClosed, Deadline: now.Add(-time.Hour)}
 	create(&rfq)
+	for _, drawing := range []models.RFQDrawing{
+		{RFQID: rfq.ID, DrawingKey: "bracket", Name: "Bracket", Revision: 1, UploadedByID: buyer.ID},
+		{RFQID: rfq.ID, DrawingKey: "bracket", Name: "Bracket", Revision: 2, UploadedByID: buyer.ID},
+		{RFQID: rfq.ID, DrawingKey: "cover", Name: "Cover", Revision: 1, UploadedByID: buyer.ID},
+	} {
+		d := drawing
+		create(&d)
+	}
 	draft := models.RFQ{BuyerID: buyer.ID, Title: "Draft test", Status: models.RFQDraft, Deadline: now.Add(time.Hour)}
 	create(&draft)
 	quote := func(r models.RFQ, ws models.Workshop, version int, valid time.Time, withdrawn bool) models.Quotation {
-		q := models.Quotation{RFQID: r.ID, WorkshopID: ws.ID, Version: version, Quantity: 10, PriceBDT: 1000, LeadTimeDays: 3, ValidUntil: valid, Withdrawn: withdrawn}
+		q := models.Quotation{RFQID: r.ID, WorkshopID: ws.ID, Version: version, Quantity: 10, PriceBDT: 1000, LeadTimeDays: 3, ValidUntil: valid, Conditions: "Deliver during working hours", Withdrawn: withdrawn}
 		create(&q)
 		return q
 	}
@@ -156,11 +164,35 @@ func TestSupplierAwardAPI(t *testing.T) {
 	if err := tx.Model(&models.ManufacturingOrder{}).Where("rfq_id = ?", rfq.ID).Count(&count).Error; err != nil || count != 1 {
 		t.Fatalf("order count %d after award replay: %v", count, err)
 	}
+	var order models.ManufacturingOrder
+	if err := tx.First(&order, got.OrderID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if order.BuyerConfirmed || order.WorkshopConfirmed || order.SpecVersion != 2 || order.DeliveryRequirements != "Dhaka · Deliver during working hours" {
+		t.Fatalf("unexpected order snapshot fields: %+v", order)
+	}
+	var snapshot struct {
+		Version  int `json:"version"`
+		Drawings []struct {
+			Key      string `json:"key"`
+			Revision int    `json:"revision"`
+		} `json:"drawings"`
+	}
+	if err := json.Unmarshal([]byte(order.SpecificationSnapshot), &snapshot); err != nil || snapshot.Version != 1 || len(snapshot.Drawings) != 2 || snapshot.Drawings[0].Key != "bracket" || snapshot.Drawings[0].Revision != 2 || snapshot.Drawings[1].Key != "cover" {
+		t.Fatalf("unexpected specification snapshot: %s (%v)", order.SpecificationSnapshot, err)
+	}
+	expectedDelivery := got.Award.CreatedAt.AddDate(0, 0, 3).Format("2006-01-02")
+	if !strings.Contains(order.AgreedDates, expectedDelivery) {
+		t.Fatalf("agreed dates %q does not contain %s", order.AgreedDates, expectedDelivery)
+	}
 	confirmPath := fmt.Sprintf("/api/orders/%d/confirm", got.OrderID)
 	requestPath("PATCH", confirmPath, loser, "", 404)
 	requestPath("PATCH", confirmPath, winner, "", 200)
+	if err := tx.First(&order, got.OrderID).Error; err != nil || order.Status != awaitingConfirmation || order.BuyerConfirmed || !order.WorkshopConfirmed {
+		t.Fatalf("winner-only confirmation should remain awaiting buyer: %+v (%v)", order, err)
+	}
+	requestPath("PATCH", confirmPath, buyer, "", 200)
 	requestPath("PATCH", confirmPath, winner, "", 200)
-	var order models.ManufacturingOrder
 	if err := tx.First(&order, got.OrderID).Error; err != nil || order.Status != inProduction || !order.BuyerConfirmed || !order.WorkshopConfirmed {
 		t.Fatalf("confirmed manufacturing order not ready: %s %v", order.Status, err)
 	}
@@ -177,4 +209,6 @@ func (m *recordingAwardMailer) SendAward(_ context.Context, email services.Award
 	return "fake-message-id", nil
 }
 
-func (m *recordingAwardMailer) SendPasswordReset(_ context.Context, _, _ string) (string, error) { return "test", nil }
+func (m *recordingAwardMailer) SendPasswordReset(_ context.Context, _, _ string) (string, error) {
+	return "test", nil
+}
