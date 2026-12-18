@@ -5,6 +5,7 @@ import { RequestError, WorkspaceContent } from '../../components/WorkspaceConten
 import { useToast } from '../../components/toast-context.js'
 import { useAuth } from '../../context/useAuth.js'
 import { request } from '../../services/api.js'
+import { displayDate } from '../../services/dates.js'
 import { getOrder, listOrders } from './api.js'
 
 const money = new Intl.NumberFormat('en-BD', { style: 'currency', currency: 'BDT', maximumFractionDigits: 0 })
@@ -50,7 +51,7 @@ function OrderReview({ orderId, token, user, onConfirm, confirming }) {
         <DetailRow label="Quotation">Version {order.quotation_version} · {order.lead_time_days} days lead time</DetailRow>
         <DetailRow label="Conditions">{order.conditions}</DetailRow>
         <DetailRow label="Delivery">{order.delivery_requirements}</DetailRow>
-        <DetailRow label="Agreed dates">{order.agreed_dates}</DetailRow>
+        <DetailRow label="Agreed delivery">{order.agreed_delivery_date ? `${displayDate(order.agreed_delivery_date)} · ${order.lead_time_days} days from award` : ''}</DetailRow>
         <DetailRow label="Sample">{order.sample_required ? 'Required before production progresses' : 'Not required'}</DetailRow>
         <DetailRow label="Buyer confirmation">{order.buyer_confirmed ? 'Confirmed' : 'Waiting'}</DetailRow>
         <DetailRow label="Manufacturer confirmation">{order.workshop_confirmed ? 'Confirmed' : 'Waiting'}</DetailRow>
@@ -136,7 +137,7 @@ export default function OrdersPage() {
                     </p>
                     <p className="mt-1 text-sm text-muted">
                       Buyer {order.buyer_confirmed ? 'confirmed' : 'waiting'} · Manufacturer {order.workshop_confirmed ? 'confirmed' : 'waiting'}
-                      {order.agreed_dates ? ` · ${order.agreed_dates}` : ''}
+                      {order.agreed_delivery_date ? ` · Delivery ${displayDate(order.agreed_delivery_date)}` : ''}
                     </p>
                   </div>
                   <button type="button" className="btn btn-secondary transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none"

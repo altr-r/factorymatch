@@ -9,3 +9,8 @@ export function displayDateTime(value) {
   const date = value && new Date(value)
   return date && !Number.isNaN(date.getTime()) && date.getUTCFullYear() > 1 ? date.toLocaleString() : 'Not set'
 }
+
+export function displayDate(value) {
+  const date = value && new Date(value)
+  return date && !Number.isNaN(date.getTime()) && date.getUTCFullYear() > 1 ? date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
+}
