@@ -211,3 +211,45 @@ export function uploadRFQDrawing(rfqId, file, name, note) {
 export function getRFQDrawingDownloadUrl(rfqId, drawingId) {
   return request(`/api/rfqs/${rfqId}/drawings/${drawingId}/download-url`);
 }
+// FAC-40: Quotation revision and withdrawal.
+
+export function getInvitationQuotation(invitationId, { signal } = {}) {
+  return request(
+    `/api/manufacturer/invitations/${invitationId}/quotation`,
+    { signal }
+  );
+}
+
+export function submitInvitationQuotation(invitationId, body) {
+  return request(
+    `/api/manufacturer/invitations/${invitationId}/quotation`,
+    { method: "POST", body }
+  );
+}
+
+export function withdrawInvitationQuotation(invitationId, expectedVersion) {
+  return request(
+    `/api/manufacturer/invitations/${invitationId}/quotation/withdraw`,
+    {
+      method: "PATCH",
+      body: { expected_version: expectedVersion },
+    }
+  );
+}
+
+export function getManufacturerQuotationHistory(invitationId, { signal } = {}) {
+  return request(
+    `/api/manufacturer/invitations/${invitationId}/quotation/history`,
+    { signal }
+  );
+}
+
+export function getBuyerQuotationHistory(
+  rfqId,
+  { signal, accessToken, baseUrl } = {}
+) {
+  return request(
+    `/api/rfqs/${rfqId}/quotations/history`,
+    { signal, accessToken, baseUrl }
+  );
+}
