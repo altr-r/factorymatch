@@ -242,23 +242,23 @@ type SupplierAward struct {
 
 // ManufacturingOrder is a 3.5 order generated from an awarded quotation.
 type ManufacturingOrder struct {
-	ID                    uint      `gorm:"primaryKey" json:"id"`
-	RFQID                 uint      `gorm:"index" json:"rfq_id"`
-	QuotationID           uint      `json:"quotation_id"`
-	BuyerID               uint      `gorm:"index" json:"buyer_id"`
-	WorkshopID            uint      `gorm:"index" json:"workshop_id"`
-	PriceBDT              int64     `json:"price_bdt"`
-	Quantity              int       `json:"quantity"`
-	SpecVersion           int       `json:"spec_version"`
-	SpecificationSnapshot string    `gorm:"type:text" json:"specification_snapshot"`
-	DeliveryRequirements  string    `json:"delivery_requirements"`
-	AgreedDates           string    `json:"agreed_dates"`
-	BuyerConfirmed        bool      `json:"buyer_confirmed"`
-	WorkshopConfirmed     bool      `json:"workshop_confirmed"`
-	SampleRequired        bool      `gorm:"not null;default:false" json:"sample_required"`
-	Status                string    `json:"status"` // e.g. awaiting-confirmation, in-production, delivered
-	CreatedAt             time.Time `json:"created_at"`
-	UpdatedAt             time.Time `json:"updated_at"`
+	ID                    uint       `gorm:"primaryKey" json:"id"`
+	RFQID                 uint       `gorm:"index" json:"rfq_id"`
+	QuotationID           uint       `json:"quotation_id"`
+	BuyerID               uint       `gorm:"index" json:"buyer_id"`
+	WorkshopID            uint       `gorm:"index" json:"workshop_id"`
+	PriceBDT              int64      `json:"price_bdt"`
+	Quantity              int        `json:"quantity"`
+	SpecVersion           int        `json:"spec_version"`
+	SpecificationSnapshot string     `gorm:"type:text" json:"specification_snapshot"`
+	DeliveryRequirements  string     `json:"delivery_requirements"`
+	AgreedDeliveryDate    *time.Time `gorm:"index" json:"agreed_delivery_date"`
+	BuyerConfirmed        bool       `json:"buyer_confirmed"`
+	WorkshopConfirmed     bool       `json:"workshop_confirmed"`
+	SampleRequired        bool       `gorm:"not null;default:false" json:"sample_required"`
+	Status                string     `json:"status"` // e.g. awaiting-confirmation, in-production, delivered
+	CreatedAt             time.Time  `json:"created_at"`
+	UpdatedAt             time.Time  `json:"updated_at"`
 }
 
 // Sample is a 4.1 prototype/sample submission for buyer approval.

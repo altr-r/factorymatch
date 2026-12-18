@@ -168,7 +168,7 @@ func TestSupplierAwardAPI(t *testing.T) {
 	if err := tx.First(&order, got.OrderID).Error; err != nil {
 		t.Fatal(err)
 	}
-	if order.BuyerConfirmed || order.WorkshopConfirmed || order.SpecVersion != 2 || order.DeliveryRequirements != "Dhaka · Deliver during working hours" {
+	if order.BuyerConfirmed || order.WorkshopConfirmed || order.SpecVersion != 2 || order.DeliveryRequirements != "Dhaka" {
 		t.Fatalf("unexpected order snapshot fields: %+v", order)
 	}
 	var snapshot struct {
@@ -181,9 +181,9 @@ func TestSupplierAwardAPI(t *testing.T) {
 	if err := json.Unmarshal([]byte(order.SpecificationSnapshot), &snapshot); err != nil || snapshot.Version != 1 || len(snapshot.Drawings) != 2 || snapshot.Drawings[0].Key != "bracket" || snapshot.Drawings[0].Revision != 2 || snapshot.Drawings[1].Key != "cover" {
 		t.Fatalf("unexpected specification snapshot: %s (%v)", order.SpecificationSnapshot, err)
 	}
-	expectedDelivery := got.Award.CreatedAt.AddDate(0, 0, 3).Format("2006-01-02")
-	if !strings.Contains(order.AgreedDates, expectedDelivery) {
-		t.Fatalf("agreed dates %q does not contain %s", order.AgreedDates, expectedDelivery)
+	expectedDelivery := got.Award.CreatedAt.AddDate(0, 0, 3)
+	if order.AgreedDeliveryDate == nil || order.AgreedDeliveryDate.Sub(expectedDelivery) > time.Millisecond || expectedDelivery.Sub(*order.AgreedDeliveryDate) > time.Millisecond {
+		t.Fatalf("agreed delivery date %v, want %v", order.AgreedDeliveryDate, expectedDelivery)
 	}
 	detailPath := fmt.Sprintf("/api/orders/%d", got.OrderID)
 	detail := requestPath("GET", detailPath, buyer, "", 200)

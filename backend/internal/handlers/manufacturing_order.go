@@ -3,7 +3,6 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"sort"
 	"strings"
@@ -37,14 +36,7 @@ func ensureAwardOrder(tx *gorm.DB, rfq models.RFQ, award models.SupplierAward, s
 		return models.ManufacturingOrder{}, err
 	}
 	delivery := strings.TrimSpace(rfq.DeliveryLocation)
-	if conditions := strings.TrimSpace(quote.Conditions); conditions != "" {
-		if delivery != "" {
-			delivery += " · "
-		}
-		delivery += conditions
-	}
-	agreedDates := fmt.Sprintf("Expected delivery %s (%d days from award)",
-		award.CreatedAt.AddDate(0, 0, quote.LeadTimeDays).Format("2006-01-02"), quote.LeadTimeDays)
+	agreedDeliveryDate := award.CreatedAt.AddDate(0, 0, quote.LeadTimeDays).UTC()
 
 	var order models.ManufacturingOrder
 	err = awardOrder(tx, award).First(&order).Error
@@ -54,7 +46,7 @@ func ensureAwardOrder(tx *gorm.DB, rfq models.RFQ, award models.SupplierAward, s
 		}
 		updates := map[string]any{
 			"spec_version": quote.Version, "specification_snapshot": snapshot,
-			"delivery_requirements": delivery, "agreed_dates": agreedDates,
+			"delivery_requirements": delivery, "agreed_delivery_date": agreedDeliveryDate,
 			"buyer_confirmed": false,
 		}
 		if err := tx.Model(&order).Updates(updates).Error; err != nil {
@@ -63,7 +55,7 @@ func ensureAwardOrder(tx *gorm.DB, rfq models.RFQ, award models.SupplierAward, s
 		order.SpecVersion = quote.Version
 		order.SpecificationSnapshot = snapshot
 		order.DeliveryRequirements = delivery
-		order.AgreedDates = agreedDates
+		order.AgreedDeliveryDate = &agreedDeliveryDate
 		order.BuyerConfirmed = false
 		return order, nil
 	}
@@ -73,7 +65,7 @@ func ensureAwardOrder(tx *gorm.DB, rfq models.RFQ, award models.SupplierAward, s
 	order = models.ManufacturingOrder{
 		RFQID: award.RFQID, QuotationID: quote.ID, BuyerID: award.BuyerID, WorkshopID: award.WorkshopID,
 		PriceBDT: quote.PriceBDT, Quantity: quote.Quantity, SpecVersion: quote.Version,
-		SpecificationSnapshot: snapshot, DeliveryRequirements: delivery, AgreedDates: agreedDates,
+		SpecificationSnapshot: snapshot, DeliveryRequirements: delivery, AgreedDeliveryDate: &agreedDeliveryDate,
 		BuyerConfirmed: false, SampleRequired: sampleRequired, Status: awaitingConfirmation,
 	}
 	err = tx.Create(&order).Error
