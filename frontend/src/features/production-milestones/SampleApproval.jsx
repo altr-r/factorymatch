@@ -109,6 +109,8 @@ export default function SampleApproval({ order, user, options }) {
       </div>
       <RequestError error={query.error || mutation.error} />
       {query.isPending && <p role="status">Loading sample history…</p>}
+      {query.isSuccess && samples[0]?.status === 'approved' && <p className="rounded-lg bg-green-50 p-3 text-sm text-success">Sample approved. {order.sample_required ? 'Production milestones' : 'Milestones gated by sample approval'} can now progress.</p>}
+      {query.isSuccess && order.sample_required && samples[0]?.status !== 'approved' && <p className="rounded-lg bg-amber-50 p-3 text-sm text-warning">The buyer requires an approved sample on this order. Milestones can be planned, but none can progress until the latest sample is approved.</p>}
       {query.isSuccess && samples.length === 0 && <p className="text-sm text-muted">{order.sample_required ? 'The buyer required a sample on this order. No sample has been submitted yet.' : 'No sample has been submitted.'}</p>}
       {samples.map((row, index) => <SampleCard key={row.id} orderId={order.id} sample={row} latest={index === 0} />)}
       {order.status === 'in-production' && query.isSuccess && (
