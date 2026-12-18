@@ -6,6 +6,7 @@ import {
 } from '../../services/api.js'
 import ManufacturerClarificationsPanel from '../rfq-clarifications/ManufacturerClarificationsPanel.jsx'
 import InvitationQuotation from './InvitationQuotation.jsx'
+import InvitationDrawings from '../rfq-drawings/InvitationDrawings.jsx'
 
 export default function ManufacturerInvitationsPage() {
   const queryClient = useQueryClient()
@@ -69,6 +70,9 @@ export default function ManufacturerInvitationsPage() {
               <div><dt className="text-muted">Delivery location</dt><dd className="mt-1 font-medium text-ink">{invitation.rfq.delivery_location || 'Not specified'}</dd></div>
               <div><dt className="text-muted">Quotation deadline</dt><dd className="mt-1 font-medium text-ink">{new Date(invitation.rfq.deadline).toLocaleString()}</dd></div>
             </dl>
+            {(invitation.status === 'pending' || invitation.status === 'accepted') && (
+              <InvitationDrawings rfqId={invitation.rfq.id} userId={manufacturerId} />
+            )}
             {invitation.status === 'pending' && canRespond && (
               <div className="mt-4 flex flex-wrap gap-3">
                 <button

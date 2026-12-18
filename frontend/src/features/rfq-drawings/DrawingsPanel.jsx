@@ -32,7 +32,7 @@ function groupDrawings(drawings) {
   )
 }
 
-export default function DrawingsPanel({ rfqId, canUpload }) {
+export default function DrawingsPanel({ rfqId, canUpload, userId, embedded = false, locked = false }) {
   const client = useQueryClient()
   const notify = useToast()
   const [name, setName] = useState('')
@@ -41,8 +41,11 @@ export default function DrawingsPanel({ rfqId, canUpload }) {
   const [formError, setFormError] = useState('')
   const [downloadingId, setDownloadingId] = useState(null)
 
+  // Scoped to the signed-in user so a shared tab never serves one
+  // account's cached drawings to another.
+  const drawingsKey = ['rfq-drawings', userId, String(rfqId)]
   const drawings = useQuery({
-    queryKey: ['rfq-drawings', String(rfqId)],
+    queryKey: drawingsKey,
     queryFn: () => listRFQDrawings(rfqId),
   })
 
@@ -53,7 +56,7 @@ export default function DrawingsPanel({ rfqId, canUpload }) {
       setName('')
       setNote('')
       setFile(null)
-      await client.invalidateQueries({ queryKey: ['rfq-drawings', String(rfqId)] })
+      await client.invalidateQueries({ queryKey: drawingsKey })
     },
   })
 
@@ -79,14 +82,23 @@ export default function DrawingsPanel({ rfqId, canUpload }) {
   }
 
   const groups = groupDrawings(drawings.data?.drawings || drawings.data || [])
+  const Heading = embedded ? 'h3' : 'h2'
+  const GroupHeading = embedded ? 'h4' : 'h3'
 
   return (
-    <section aria-label="Technical drawings" className="rounded-2xl border border-line bg-white p-6">
-      <h2 className="text-xl font-semibold text-navy">Technical drawings</h2>
+    <section
+      aria-label="Technical drawings"
+      className={embedded ? 'mt-4' : 'rounded-2xl border border-line bg-white p-6'}
+    >
+      <Heading className={`${embedded ? 'text-lg' : 'text-xl'} font-semibold text-navy`}>
+        Technical drawings
+      </Heading>
       <p className="mt-1 text-sm text-muted">
         {canUpload
           ? 'Upload a drawing for suppliers to quote against. Reusing a name adds the next revision.'
-          : 'Drawings attached to this RFQ. Download links stay valid for 15 minutes.'}
+          : locked
+            ? 'This RFQ is no longer draft or open, so its drawings are locked. Download links stay valid for 15 minutes.'
+            : 'Drawings attached to this RFQ. Download links stay valid for 15 minutes.'}
       </p>
 
       <RequestError error={drawings.error || upload.error} />
@@ -142,7 +154,7 @@ export default function DrawingsPanel({ rfqId, canUpload }) {
       <div className="mt-5 grid gap-4">
         {groups.map((revisions) => (
           <div key={revisions[0].drawing_key || revisions[0].id} className="rounded-xl border border-line p-4">
-            <h3 className="font-semibold text-navy">{revisions[0].name}</h3>
+            <GroupHeading className="font-semibold text-navy">{revisions[0].name}</GroupHeading>
             <ul className="mt-3 grid gap-2">
               {revisions.map((drawing) => (
                 <li
