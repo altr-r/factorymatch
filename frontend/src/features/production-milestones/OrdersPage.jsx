@@ -51,6 +51,7 @@ function OrderReview({ orderId, token, user, onConfirm, confirming }) {
         <DetailRow label="Conditions">{order.conditions}</DetailRow>
         <DetailRow label="Delivery">{order.delivery_requirements}</DetailRow>
         <DetailRow label="Agreed dates">{order.agreed_dates}</DetailRow>
+        <DetailRow label="Sample">{order.sample_required ? 'Required before production progresses' : 'Not required'}</DetailRow>
         <DetailRow label="Buyer confirmation">{order.buyer_confirmed ? 'Confirmed' : 'Waiting'}</DetailRow>
         <DetailRow label="Manufacturer confirmation">{order.workshop_confirmed ? 'Confirmed' : 'Waiting'}</DetailRow>
       </dl>

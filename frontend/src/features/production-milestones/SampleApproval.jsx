@@ -61,6 +61,7 @@ function SampleCard({ orderId, sample, latest }) {
 export default function SampleApproval({ order, user, options }) {
   const client = useQueryClient()
   const notify = useToast()
+  const [reviewError, setReviewError] = useState('')
   const path = `/api/orders/${order.id}/samples`
   const key = ['production-sample-history', user.id, order.id, options.baseUrl]
   const query = useQuery({
@@ -88,6 +89,12 @@ export default function SampleApproval({ order, user, options }) {
     if (user.role === 'buyer') {
       const data = Object.fromEntries(new FormData(form))
       data.status = event.nativeEvent.submitter?.value || ''
+      if (data.status === 'rejected' && !String(data.review_comment || '').trim()) {
+        setReviewError('Explain why the sample is being rejected.')
+        form.elements.review_comment?.focus()
+        return
+      }
+      setReviewError('')
       mutation.mutate({ body: data })
       return
     }
@@ -102,14 +109,18 @@ export default function SampleApproval({ order, user, options }) {
       </div>
       <RequestError error={query.error || mutation.error} />
       {query.isPending && <p role="status">Loading sample history…</p>}
-      {query.isSuccess && samples.length === 0 && <p className="text-sm text-muted">No sample has been submitted.</p>}
+      {query.isSuccess && samples[0]?.status === 'approved' && <p className="rounded-lg bg-green-50 p-3 text-sm text-success">Sample approved. {order.sample_required ? 'Production milestones' : 'Milestones gated by sample approval'} can now progress.</p>}
+      {query.isSuccess && order.sample_required && samples[0]?.status !== 'approved' && <p className="rounded-lg bg-amber-50 p-3 text-sm text-warning">The buyer requires an approved sample on this order. Milestones can be planned, but none can progress until the latest sample is approved.</p>}
+      {query.isSuccess && samples.length === 0 && <p className="text-sm text-muted">{order.sample_required ? 'The buyer required a sample on this order. No sample has been submitted yet.' : 'No sample has been submitted.'}</p>}
       {samples.map((row, index) => <SampleCard key={row.id} orderId={order.id} sample={row} latest={index === 0} />)}
       {order.status === 'in-production' && query.isSuccess && (
         user.role === 'buyer' && sample?.status === 'submitted' ? (
           <form onSubmit={submit} className="space-y-3">
             <label className="block text-sm font-medium">Review comment
               <textarea name="review_comment" maxLength={2000} rows={2} className="mt-1 block w-full rounded-lg border border-line px-3 py-2" />
+              <span className="mt-1 block text-xs font-normal text-muted">Required when rejecting, optional when approving.</span>
             </label>
+            {reviewError && <p role="alert" className="text-sm text-red-700">{reviewError}</p>}
             <div className="flex flex-wrap gap-2">
               <button type="submit" value="approved" disabled={mutation.isPending}
                 className="btn btn-primary transition-transform duration-150 ease-out active:scale-[0.97] disabled:opacity-50 motion-reduce:transition-none">

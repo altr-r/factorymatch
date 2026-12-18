@@ -255,6 +255,7 @@ type ManufacturingOrder struct {
 	AgreedDates           string    `json:"agreed_dates"`
 	BuyerConfirmed        bool      `json:"buyer_confirmed"`
 	WorkshopConfirmed     bool      `json:"workshop_confirmed"`
+	SampleRequired        bool      `gorm:"not null;default:false" json:"sample_required"`
 	Status                string    `json:"status"` // e.g. awaiting-confirmation, in-production, delivered
 	CreatedAt             time.Time `json:"created_at"`
 	UpdatedAt             time.Time `json:"updated_at"`

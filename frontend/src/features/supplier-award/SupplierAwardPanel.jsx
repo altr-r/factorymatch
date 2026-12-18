@@ -72,6 +72,7 @@ export default function SupplierAwardPanel({ rfqId, user, accessToken, baseUrl }
   const client = useQueryClient()
   const [choice, setChoice] = useState(null)
   const [reviewingAward, setReviewingAward] = useState(false)
+  const [sampleRequired, setSampleRequired] = useState(false)
   const notify = useToast()
   const buyer = user?.role === 'buyer'
   const ready = Boolean(accessToken && user?.id && (buyer || user?.role === 'manufacturer') && /^[1-9]\d*$/.test(String(rfqId)))
@@ -93,8 +94,8 @@ export default function SupplierAwardPanel({ rfqId, user, accessToken, baseUrl }
     enabled: ready && (!buyer || status.data?.status === 'awarded'), retry: false, refetchInterval: 30_000,
   })
   const mutation = useMutation({
-    mutationFn: (quotationId) => requestAward({ ...params, action: 'select', quotationId }),
-    onSuccess: (saved) => { client.setQueryData(awardKey, saved); setChoice(null); setReviewingAward(false); notify('Supplier award confirmed.') },
+    mutationFn: ({ quotationId, sampleRequired }) => requestAward({ ...params, action: 'select', quotationId, sampleRequired }),
+    onSuccess: (saved) => { client.setQueryData(awardKey, saved); setChoice(null); setReviewingAward(false); setSampleRequired(false); notify('Supplier award confirmed.') },
     onSettled: () => Promise.all([
       statusKey, compareKey, awardKey, buyerRFQKey(user.id, rfqId), buyerRFQsKey(user.id), ['production-orders'],
     ].map((queryKey) => client.invalidateQueries({ queryKey }))),
@@ -107,7 +108,7 @@ export default function SupplierAwardPanel({ rfqId, user, accessToken, baseUrl }
   const summary = mutation.data?.email_notifications
 
   function confirmAward() {
-    if (canSelect && selected) mutation.mutate(selected.quotation_id)
+    if (canSelect && selected) mutation.mutate({ quotationId: selected.quotation_id, sampleRequired })
   }
 
   return (
@@ -140,6 +141,13 @@ export default function SupplierAwardPanel({ rfqId, user, accessToken, baseUrl }
             {money.format(selected.quoted_total_bdt)} · {selected.proposed_quantity} units · {selected.lead_time_days} days lead time.
             The selection is final and creates a manufacturing order for both parties to review.
           </p>
+          <label className="mt-4 flex items-start gap-2 text-sm text-navy">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-brand" checked={sampleRequired}
+              disabled={mutation.isPending} onChange={(event) => setSampleRequired(event.target.checked)} />
+            <span>Require an approved sample before production progresses.
+              <span className="mt-0.5 block text-muted">The manufacturer sees this before confirming the order. It cannot be changed after award.</span>
+            </span>
+          </label>
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" className="btn btn-primary transition-transform duration-150 ease-out active:scale-[0.97] disabled:opacity-50 motion-reduce:transition-none"
               disabled={!canSelect || mutation.isPending} onClick={confirmAward}>
@@ -162,7 +170,7 @@ export default function SupplierAwardPanel({ rfqId, user, accessToken, baseUrl }
           {result.order_id && <Link className="text-link" to={`/orders?order=${result.order_id}`}>View manufacturing order #{result.order_id}</Link>}
           {buyer && result.award && !result.order_id && (
             <button type="button" className="btn btn-secondary" disabled={mutation.isPending}
-              onClick={() => mutation.mutate(result.award.quotation_id)}>Create manufacturing order</button>
+              onClick={() => mutation.mutate({ quotationId: result.award.quotation_id })}>Create manufacturing order</button>
           )}
         </div>
       )}

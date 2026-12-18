@@ -19,12 +19,13 @@ import (
 )
 
 const (
-	maxSamplePhotos       = 5
-	maxSamplePhotoBytes   = 10 << 20
+	maxSamplePhotos        = 5
+	maxSamplePhotoBytes    = 10 << 20
 	samplePhotoDownloadTTL = 15 * time.Minute
 )
 
 var errSampleChanged = errors.New("only the latest submitted sample can be reviewed")
+var errSampleLive = errors.New("a sample is already pending or approved for this order")
 
 type samplePhotoResponse struct {
 	ID               uint      `json:"id"`
@@ -242,7 +243,14 @@ func (h *Handler) submitOrderSample(w http.ResponseWriter, r *http.Request) {
 	}
 	sample := models.Sample{OrderID: id, Measurements: measurements, Notes: notes, Status: "submitted"}
 	err := h.DB.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
-		if err := lockProductionOrder(tx, user, id); err != nil {
+		if _, err := lockProductionOrder(tx, user, id); err != nil {
+			return err
+		}
+		latest, err := latestOrderSample(tx, id)
+		if err == nil && latest.Status != "rejected" {
+			return errSampleLive
+		}
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
 		}
 		if err := tx.Create(&sample).Error; err != nil {
@@ -319,9 +327,13 @@ func (h *Handler) reviewOrderSample(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "choose approved or rejected with a review comment up to 2000 characters")
 		return
 	}
+	if input.Status == "rejected" && input.Comment == "" {
+		writeError(w, http.StatusBadRequest, "explain why the sample is being rejected")
+		return
+	}
 	var sample models.Sample
 	err := h.DB.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
-		if err := lockProductionOrder(tx, user, id); err != nil {
+		if _, err := lockProductionOrder(tx, user, id); err != nil {
 			return err
 		}
 		latest, err := latestOrderSample(tx, id)
@@ -355,7 +367,7 @@ func writeSampleError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		writeError(w, http.StatusNotFound, "order or sample not found")
-	case errors.Is(err, services.ErrProductionOrder), errors.Is(err, errSampleChanged):
+	case errors.Is(err, services.ErrProductionOrder), errors.Is(err, errSampleChanged), errors.Is(err, errSampleLive):
 		writeError(w, http.StatusConflict, err.Error())
 	default:
 		writeError(w, http.StatusInternalServerError, "could not manage sample")
