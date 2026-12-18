@@ -33,7 +33,8 @@ func (h *Handler) createSupplierAward(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
-		QuotationID uint `json:"quotation_id"`
+		QuotationID    uint `json:"quotation_id"`
+		SampleRequired bool `json:"sample_required"`
 	}
 	if !readJSON(w, r, &input) {
 		return
@@ -60,7 +61,7 @@ func (h *Handler) createSupplierAward(w http.ResponseWriter, r *http.Request) {
 			if err := tx.First(&workshop, award.WorkshopID).Error; err != nil {
 				return err
 			}
-			order, err = ensureAwardOrder(tx, rfq, award)
+			order, err = ensureAwardOrder(tx, rfq, award, input.SampleRequired)
 			return err
 		}
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -98,7 +99,7 @@ func (h *Handler) createSupplierAward(w http.ResponseWriter, r *http.Request) {
 		if err := tx.Model(&rfq).Update("status", models.RFQAwarded).Error; err != nil {
 			return err
 		}
-		order, err = ensureAwardOrder(tx, rfq, award)
+		order, err = ensureAwardOrder(tx, rfq, award, input.SampleRequired)
 		if err != nil {
 			return err
 		}

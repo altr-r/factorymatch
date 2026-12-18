@@ -28,6 +28,7 @@ type productionOrderItem struct {
 	Status                string `json:"status"`
 	BuyerConfirmed        bool   `json:"buyer_confirmed"`
 	WorkshopConfirmed     bool   `json:"workshop_confirmed"`
+	SampleRequired        bool   `json:"sample_required"`
 }
 
 type milestoneView struct {
@@ -77,7 +78,7 @@ func (h *Handler) listProductionOrders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items := make([]productionOrderItem, 0)
-	err := productionOrderScope(h.DB.WithContext(r.Context()), user).Select("id, rfq_id, quotation_id, price_bdt, quantity, spec_version, specification_snapshot, delivery_requirements, agreed_dates, status, buyer_confirmed, workshop_confirmed").Order("id DESC").Find(&items).Error
+	err := productionOrderScope(h.DB.WithContext(r.Context()), user).Select("id, rfq_id, quotation_id, price_bdt, quantity, spec_version, specification_snapshot, delivery_requirements, agreed_dates, status, buyer_confirmed, workshop_confirmed, sample_required").Order("id DESC").Find(&items).Error
 	if err != nil {
 		writeMilestoneError(w, err)
 		return
@@ -147,12 +148,12 @@ func readMilestoneJSON(w http.ResponseWriter, r *http.Request, out any) bool {
 
 // Lock the order before touching milestones. Features 3.5, 4.1 and 4.4
 // must follow the same order-first protocol for relevant writes.
-func lockProductionOrder(tx *gorm.DB, user models.User, id uint) error {
+func lockProductionOrder(tx *gorm.DB, user models.User, id uint) (models.ManufacturingOrder, error) {
 	var order models.ManufacturingOrder
 	if err := productionOrderScope(tx, user).Clauses(clause.Locking{Strength: "UPDATE"}).Where("manufacturing_orders.id = ?", id).First(&order).Error; err != nil {
-		return err
+		return order, err
 	}
-	return services.ValidateProductionOrder(order)
+	return order, services.ValidateProductionOrder(order)
 }
 
 func (h *Handler) createMilestone(w http.ResponseWriter, r *http.Request) {
@@ -177,7 +178,7 @@ func (h *Handler) createMilestone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err := h.DB.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
-		if err := lockProductionOrder(tx, user, id); err != nil {
+		if _, err := lockProductionOrder(tx, user, id); err != nil {
 			return err
 		}
 		return tx.Create(&m).Error
@@ -215,7 +216,8 @@ func (h *Handler) updateMilestone(w http.ResponseWriter, r *http.Request) {
 	}
 	var m models.Milestone
 	err := h.DB.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
-		if err := lockProductionOrder(tx, user, id); err != nil {
+		order, err := lockProductionOrder(tx, user, id)
+		if err != nil {
 			return err
 		}
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND order_id = ?", mid, id).First(&m).Error; err != nil {
@@ -244,7 +246,7 @@ func (h *Handler) updateMilestone(w http.ResponseWriter, r *http.Request) {
 			return services.ErrMilestoneTransition
 		}
 		if m.Status != before.Status {
-			if m.RequiresSampleApproval {
+			if order.SampleRequired || m.RequiresSampleApproval {
 				sample, err := latestOrderSample(tx, id)
 				if errors.Is(err, gorm.ErrRecordNotFound) {
 					return services.ErrMilestoneSample

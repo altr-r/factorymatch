@@ -20,7 +20,7 @@ var (
 	ErrMilestoneInput      = errors.New("stage (1–120 characters), a target date and evidence of at most 2000 characters are required to be valid")
 	ErrMilestoneTransition = errors.New("invalid milestone status transition or completed milestone edit")
 	ErrProductionOrder     = errors.New("order must be confirmed by both parties and in production")
-	ErrMilestoneSample     = errors.New("sample approval required before progressing this milestone")
+	ErrMilestoneSample     = errors.New("an approved sample is required before production progresses")
 )
 
 func ValidateMilestoneFields(m *models.Milestone) error {

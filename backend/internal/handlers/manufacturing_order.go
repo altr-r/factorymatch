@@ -25,7 +25,9 @@ func awardOrder(tx *gorm.DB, award models.SupplierAward) *gorm.DB {
 
 // The caller locks the RFQ so a repeated award can safely recover an older
 // award's missing order without creating a duplicate or resending email.
-func ensureAwardOrder(tx *gorm.DB, rfq models.RFQ, award models.SupplierAward) (models.ManufacturingOrder, error) {
+// sampleRequired is read only when the order is created. A repeated award
+// call never changes it on an existing order.
+func ensureAwardOrder(tx *gorm.DB, rfq models.RFQ, award models.SupplierAward, sampleRequired bool) (models.ManufacturingOrder, error) {
 	var quote models.Quotation
 	if err := tx.First(&quote, award.QuotationID).Error; err != nil {
 		return models.ManufacturingOrder{}, err
@@ -72,7 +74,7 @@ func ensureAwardOrder(tx *gorm.DB, rfq models.RFQ, award models.SupplierAward) (
 		RFQID: award.RFQID, QuotationID: quote.ID, BuyerID: award.BuyerID, WorkshopID: award.WorkshopID,
 		PriceBDT: quote.PriceBDT, Quantity: quote.Quantity, SpecVersion: quote.Version,
 		SpecificationSnapshot: snapshot, DeliveryRequirements: delivery, AgreedDates: agreedDates,
-		BuyerConfirmed: false, Status: awaitingConfirmation,
+		BuyerConfirmed: false, SampleRequired: sampleRequired, Status: awaitingConfirmation,
 	}
 	err = tx.Create(&order).Error
 	return order, err
@@ -168,7 +170,6 @@ func (h *Handler) confirmManufacturingOrder(w http.ResponseWriter, r *http.Reque
 		writeJSON(w, http.StatusOK, order)
 	}
 }
-
 
 type manufacturingOrderDetail struct {
 	models.ManufacturingOrder
