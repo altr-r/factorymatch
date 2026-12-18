@@ -5,6 +5,7 @@ import { BadgeCheck, Building2, Camera, ClipboardCheck, ContactRound, Eye, Image
 import { RequestError, WorkspaceContent } from '../../components/WorkspaceContent.jsx'
 import { useAuth } from '../../context/useAuth.js'
 import { API_BASE_URL, request } from '../../services/api.js'
+import { AuthenticatedWorkshopPhoto } from './AuthenticatedWorkshopPhoto.jsx'
 
 const statusCopy = {
   pending: ['Pending review', 'Your workshop is waiting for administrator review. Buyers cannot discover it yet.'],
@@ -150,12 +151,21 @@ async function uploadPhoto(workshopId, file, caption) {
 }
 
 function PhotoManager({ workshop }) {
+  const { user } = useAuth()
+  const client = useQueryClient()
   const [file, setFile] = useState(null)
   const [caption, setCaption] = useState('')
   const [preview, setPreview] = useState('')
-  const [uploaded, setUploaded] = useState([])
   const [notice, setNotice] = useState('')
   const [confirmingId, setConfirmingId] = useState(null)
+  const photosKey = ['my-workshop-photos', user.id, workshop.id]
+  // The owner's own list, at any verification status, so photos survive a
+  // reload and old ones can still be deleted.
+  const photosQuery = useQuery({
+    queryKey: photosKey,
+    queryFn: ({ signal }) => request('/api/manufacturer/workshop/photos', { signal }),
+  })
+  const photos = Array.isArray(photosQuery.data) ? photosQuery.data : []
 
   useEffect(() => () => {
     if (preview) URL.revokeObjectURL(preview)
@@ -163,20 +173,20 @@ function PhotoManager({ workshop }) {
 
   const upload = useMutation({
     mutationFn: () => uploadPhoto(workshop.id, file, caption.trim()),
-    onSuccess: (photo) => {
-      setUploaded((current) => [{ ...photo, preview }, ...current])
+    onSuccess: async () => {
       setFile(null)
       setCaption('')
       setPreview('')
-      setNotice('Photo uploaded for administrator review.')
+      setNotice('Photo uploaded.')
+      await client.invalidateQueries({ queryKey: photosKey })
     },
   })
   const remove = useMutation({
     mutationFn: (photoId) => request(`/api/workshops/${workshop.id}/photos/${photoId}`, { method: 'DELETE' }),
-    onSuccess: (_, photoId) => {
-      setUploaded((current) => current.filter((photo) => photo.id !== photoId))
+    onSuccess: async () => {
       setConfirmingId(null)
       setNotice('Photo deleted.')
+      await client.invalidateQueries({ queryKey: photosKey })
     },
   })
 
@@ -197,14 +207,14 @@ function PhotoManager({ workshop }) {
           <p className="mt-1 text-sm leading-6 text-muted">Upload JPG, PNG, or WebP images up to 10 MB. Administrators can review them before approval; buyers see them on the approved public profile.</p>
         </div>
       </div>
-      <form className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_240px]" onSubmit={(event) => { event.preventDefault(); if (file) upload.mutate() }}>
+      <form className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_240px]" onSubmit={(event) => { event.preventDefault(); const form = event.currentTarget; if (file) upload.mutate(undefined, { onSuccess: () => form.reset() }) }}>
         <div className="space-y-4">
           <label className="block text-sm font-semibold text-navy">Photo
             <input type="file" accept="image/jpeg,image/png,image/webp" required onChange={chooseFile}
               className="mt-2 block w-full rounded-lg border border-dashed border-line bg-cloud px-3 py-3 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-navy file:px-3 file:py-2 file:font-semibold file:text-white" />
           </label>
           <label className="block text-sm font-semibold text-navy">Caption
-            <input value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={240} className={inputClassName} placeholder="CNC-machined aluminium enclosure" />
+            <input value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={300} className={inputClassName} placeholder="CNC-machined aluminium enclosure" />
           </label>
           <RequestError error={upload.error || remove.error} />
           {notice && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm font-medium text-green-800">{notice}</p>}
@@ -217,15 +227,20 @@ function PhotoManager({ workshop }) {
             : <div className="flex aspect-[4/3] items-center justify-center p-6 text-center text-sm text-muted">Selected photo preview</div>}
         </div>
       </form>
-      {uploaded.length > 0 && (
-        <div className="mt-6 border-t border-line pt-5">
-          <h3 className="font-semibold text-navy">Uploaded in this session</h3>
+      <div className="mt-6 border-t border-line pt-5">
+        <h3 className="font-semibold text-navy">Your photos</h3>
+        {photosQuery.isPending && <p role="status" className="mt-3 text-sm text-muted">Loading photos…</p>}
+        {photosQuery.error && <div className="mt-3"><RequestError error={photosQuery.error} /></div>}
+        {photosQuery.isSuccess && photos.length === 0 && (
+          <p className="mt-3 rounded-xl border border-dashed border-line bg-cloud p-5 text-sm text-muted">No previous-work photos yet. Upload one above so administrators and, after approval, buyers can see the work this workshop has done.</p>
+        )}
+        {photos.length > 0 && (
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-            {uploaded.map((photo) => (
+            {photos.map((photo) => (
               <li key={photo.id} className="overflow-hidden rounded-xl border border-line">
-                <img src={photo.preview} alt={photo.caption || 'Uploaded previous work'} className="aspect-[4/3] w-full object-cover" />
+                <AuthenticatedWorkshopPhoto workshopId={workshop.id} photo={photo} alt={photo.caption || 'Previous work'} />
                 <div className="flex items-center justify-between gap-3 p-3">
-                  <p className="min-w-0 truncate text-sm text-muted">{photo.caption || 'Previous work'}</p>
+                  <p className="min-w-0 truncate text-sm text-muted" title={photo.caption || undefined}>{photo.caption || 'Previous work'}</p>
                   {confirmingId === photo.id ? (
                     <span className="flex shrink-0 gap-2">
                       <button type="button" disabled={remove.isPending} onClick={() => remove.mutate(photo.id)} className="btn bg-red-700 px-3 text-white hover:bg-red-800">Delete</button>
@@ -238,8 +253,8 @@ function PhotoManager({ workshop }) {
               </li>
             ))}
           </ul>
-        </div>
-      )}
+        )}
+      </div>
       {workshop.verification_status === 'approved' && (
         <Link to={`/workshops/${workshop.id}`} className="text-link mt-5"><Eye size={17} /> Review photos on public profile</Link>
       )}

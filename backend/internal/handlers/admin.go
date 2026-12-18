@@ -16,9 +16,9 @@ import (
 
 type adminWorkshopResponse struct {
 	models.Workshop
-	OwnerName  string                 `json:"owner_name"`
-	OwnerEmail string                 `json:"owner_email"`
-	Photos     []models.WorkshopPhoto `json:"photos,omitempty"`
+	OwnerName  string                  `json:"owner_name"`
+	OwnerEmail string                  `json:"owner_email"`
+	Photos     []workshopPhotoResponse `json:"photos,omitempty"`
 }
 
 var verificationStatuses = map[string]bool{
@@ -84,13 +84,12 @@ func (h *Handler) getAdminWorkshop(w http.ResponseWriter, r *http.Request) {
 	}
 	var owner models.User
 	_ = h.DB.First(&owner, ws.UserID).Error
-	photos := []models.WorkshopPhoto{}
-	_ = h.DB.Where("workshop_id = ?", ws.ID).Find(&photos).Error
+	photos, _ := h.workshopPhotos(ws.ID)
 	writeJSON(w, http.StatusOK, adminWorkshopResponse{
 		Workshop:   ws,
 		OwnerName:  owner.Name,
 		OwnerEmail: owner.Email,
-		Photos:     photos,
+		Photos:     makeWorkshopPhotoResponses(photos),
 	})
 }
 

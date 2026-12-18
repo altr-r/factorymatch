@@ -87,13 +87,22 @@ type Workshop struct {
 	Capabilities       []Capability `gorm:"foreignKey:WorkshopID;constraint:OnDelete:CASCADE;" json:"capabilities,omitempty"`
 }
 
-// WorkshopPhoto is a 1.2 photograph of previous work.
+// WorkshopPhoto is a 1.2 photograph of previous work, stored as a private
+// Cloudinary asset like a sample photo. The public ID never ships in JSON;
+// handlers authorize each read and mint a short-lived signed URL.
 type WorkshopPhoto struct {
-	ID         uint      `gorm:"primaryKey" json:"id"`
-	WorkshopID uint      `gorm:"index" json:"workshop_id"`
-	URL        string    `json:"url"`
-	Caption    string    `json:"caption"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID                 uint      `gorm:"primaryKey" json:"id"`
+	WorkshopID         uint      `gorm:"index" json:"workshop_id"`
+	Caption            string    `json:"caption"`
+	OriginalFilename   string    `gorm:"size:255" json:"original_filename"`
+	ContentType        string    `gorm:"size:100" json:"content_type"`
+	SizeBytes          int64     `json:"size_bytes"`
+	UploadedByID       uint      `gorm:"index" json:"uploaded_by_id"`
+	CloudinaryPublicID string    `gorm:"size:512;uniqueIndex" json:"-"`
+	ResourceType       string    `gorm:"size:20" json:"resource_type"`
+	DeliveryType       string    `gorm:"size:20" json:"delivery_type"`
+	Format             string    `gorm:"size:10" json:"format"`
+	CreatedAt          time.Time `json:"created_at"`
 }
 
 // Capability is one 1.3 catalogue entry: a supported process/material/

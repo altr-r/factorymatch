@@ -57,9 +57,6 @@ func (h *Handler) registerRoutes(mux *http.ServeMux, cfg config.Config) {
 	// Health — works without a database.
 	mux.Handle("GET /healthz", chain(h.health, middleware.Logger, middleware.CORS(cfg.FrontendOrigin)))
 
-	// Uploaded workshop photos (1.2) are served only for public workshops.
-	mux.Handle("GET /uploads/{name}", chain(h.serveWorkshopPhoto, middleware.Logger, middleware.CORS(cfg.FrontendOrigin)))
-
 	// 1.4 Workshop Search — public buyer-facing endpoint.
 	mux.Handle("GET /api/workshops", chain(
 		h.searchWorkshops,
@@ -94,8 +91,11 @@ func (h *Handler) registerRoutes(mux *http.ServeMux, cfg config.Config) {
 	mux.Handle("POST /api/workshops/{id}/capabilities", chain(h.createCapability, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 	mux.Handle("PUT /api/workshops/{id}/capabilities/{capabilityId}", chain(h.updateCapability, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 	mux.Handle("DELETE /api/workshops/{id}/capabilities/{capabilityId}", chain(h.deleteCapability, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+	mux.Handle("GET /api/manufacturer/workshop/photos", chain(h.listMyWorkshopPhotos, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 	mux.Handle("POST /api/workshops/{id}/photos", chain(h.uploadWorkshopPhoto, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 	mux.Handle("GET /api/workshops/{id}/photos", chain(h.listWorkshopPhotos, middleware.Logger, middleware.CORS(cfg.FrontendOrigin)))
+	mux.Handle("GET /api/workshops/{id}/photos/{photoId}/content", chain(h.workshopPhotoContent, middleware.Logger, middleware.CORS(cfg.FrontendOrigin)))
+	mux.Handle("GET /api/workshops/{id}/photos/{photoId}/view-url", chain(h.workshopPhotoViewURL, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed()))
 	mux.Handle("DELETE /api/workshops/{id}/photos/{photoId}", chain(h.deleteWorkshopPhoto, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 
 	// 1.1 Buyer Organization Profile.
