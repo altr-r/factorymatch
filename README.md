@@ -17,7 +17,7 @@ tracking begins.
 | Database | PostgreSQL 16 |
 | ORM | GORM |
 | Auth | bcrypt passwords, HMAC-SHA256 JWT (24 h), token-version revocation |
-| Drawing storage | Cloudinary authenticated raw assets |
+| File storage | Cloudinary authenticated raw assets (drawings, sample and workshop photos) |
 | Email | Resend (optional; award and password-reset email) |
 
 ## Current status
@@ -41,7 +41,6 @@ Not yet implemented or incomplete:
 - 4.4 delivery and acceptance confirmation
 - 4.5 order dashboard and performance reporting
 - Administrator supporting-document review for workshop verification
-- Sample photos and sample history in 4.1
 
 ## Layout
 
@@ -67,7 +66,8 @@ docker compose up -d db
 # 2. Backend configuration
 cp backend/.env.example backend/.env
 # Edit backend/.env: set DATABASE_URL and JWT_SECRET.
-# Set Cloudinary values to enable drawing upload/download.
+# Set Cloudinary values to enable drawing, sample-photo, and workshop-photo
+# upload and viewing; without them those routes return 503.
 # Set Resend values to enable award/password-reset email.
 
 # 3. Backend (terminal 1)

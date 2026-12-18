@@ -18,7 +18,8 @@ import {
   WorkspaceContent,
 } from "../../components/WorkspaceContent.jsx";
 import { useAuth } from "../../context/useAuth.js";
-import { API_BASE_URL, request } from "../../services/api.js";
+import { request } from "../../services/api.js";
+import { AuthenticatedWorkshopPhoto } from "../workshops/AuthenticatedWorkshopPhoto.jsx";
 
 const workshopStatuses = [
   ["all", "All workshops"],
@@ -58,13 +59,6 @@ function formatDate(value) {
   return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" }).format(
     new Date(value),
   );
-}
-
-function photoSrc(photo) {
-  if (!photo?.url) return "";
-  return photo.url.startsWith("http")
-    ? photo.url
-    : `${API_BASE_URL}${photo.url}`;
 }
 
 export function AdminDashboardPage() {
@@ -264,11 +258,10 @@ function WorkshopDetail({ workshopId, onClose }) {
                       key={photo.id}
                       className="overflow-hidden rounded-xl border border-line bg-cloud"
                     >
-                      <img
-                        src={photoSrc(photo)}
+                      <AuthenticatedWorkshopPhoto
+                        workshopId={workshop.id}
+                        photo={photo}
                         alt={photo.caption || `${workshop.name} previous work`}
-                        className="aspect-[4/3] w-full object-cover"
-                        loading="lazy"
                       />
                       {photo.caption && (
                         <figcaption className="p-3 text-sm text-muted">

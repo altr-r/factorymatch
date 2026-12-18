@@ -94,7 +94,7 @@ export function WorkshopProfilePage() {
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
                   {photos.map((photo) => (
                     <figure key={photo.id} className="overflow-hidden rounded-xl border border-line bg-white">
-                      <img className="aspect-[4/3] w-full object-cover" src={new URL(photo.url, API_BASE_URL).href} alt={photo.caption || 'Previous workshop project'} loading="lazy" />
+                      <img className="aspect-[4/3] w-full object-cover" src={`${API_BASE_URL}/api/workshops/${workshop.id}/photos/${photo.id}/content`} alt={photo.caption || 'Previous workshop project'} loading="lazy" />
                       <figcaption className="flex items-center gap-2 p-3 text-sm text-muted"><Camera size={15} /> {photo.caption || 'Previous workshop project'}</figcaption>
                     </figure>
                   ))}
