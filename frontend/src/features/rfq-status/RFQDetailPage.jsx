@@ -65,7 +65,12 @@ function BuyerRFQDetail({ id, user, token }) {
               <p className="mt-1 whitespace-pre-wrap leading-7 text-ink">{record.special_instructions || 'Not specified'}</p>
             </div>
           </section>
-          <DrawingsPanel rfqId={id} canUpload />
+          <DrawingsPanel
+            rfqId={id}
+            userId={user.id}
+            canUpload={record.status === 'draft' || record.status === 'open'}
+            locked={record.status !== 'draft' && record.status !== 'open'}
+          />
           {record.status === 'draft' && (
             <section aria-label="Publish RFQ" className="rounded-2xl border border-line bg-white p-6">
               <h2 className="text-xl font-semibold text-navy">Publish RFQ</h2>
@@ -98,7 +103,7 @@ export default function RFQDetailPage() {
   if (user.role === 'buyer') return <BuyerRFQDetail key={`${user.id}:${id}`} id={id} user={user} token={token} />
   return (
     <WorkspaceContent title={`RFQ #${id}`} actions={<Link className="btn btn-secondary" to="/manufacturer/invitations">RFQ invitations</Link>}>
-      <DrawingsPanel rfqId={id} canUpload={false} />
+      <DrawingsPanel rfqId={id} userId={user.id} canUpload={false} />
       <SupplierAwardPanel key={`${user.id}:${id}`} rfqId={id} user={user} accessToken={token} />
     </WorkspaceContent>
   )
