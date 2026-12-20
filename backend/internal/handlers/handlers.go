@@ -212,6 +212,29 @@ func (h *Handler) registerRoutes(mux *http.ServeMux, cfg config.Config) {
 	mux.Handle("GET /api/rfqs/{id}/quotations/compare", chain(h.compareQuotations, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
 	mux.Handle("GET /api/manufacturer/invitations/{id}/quotation", chain(h.getInvitationQuotation, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 	mux.Handle("POST /api/manufacturer/invitations/{id}/quotation", chain(h.submitInvitationQuotation, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+
+	// 3.2 Quotation Revision and Withdrawal (FAC-40).
+	mux.Handle("PATCH /api/manufacturer/invitations/{id}/quotation/withdraw", chain(
+		h.withdrawInvitationQuotation,
+		middleware.Logger,
+		middleware.CORS(cfg.FrontendOrigin),
+		authed(models.RoleManufacturer),
+	))
+
+	mux.Handle("GET /api/manufacturer/invitations/{id}/quotation/history", chain(
+		h.listManufacturerQuotationHistory,
+		middleware.Logger,
+		middleware.CORS(cfg.FrontendOrigin),
+		authed(models.RoleManufacturer),
+	))
+
+	mux.Handle("GET /api/rfqs/{id}/quotations/history", chain(
+		h.listBuyerQuotationHistory,
+		middleware.Logger,
+		middleware.CORS(cfg.FrontendOrigin),
+		authed(models.RoleBuyer),
+	))
+
 	mux.Handle("GET /api/rfqs/{id}/award", chain(h.getSupplierAward, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
 	mux.Handle("POST /api/rfqs/{id}/award", chain(h.createSupplierAward, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
 	mux.Handle("GET /api/orders/{id}", chain(h.getManufacturingOrder, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))

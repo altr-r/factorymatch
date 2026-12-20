@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { getBuyerQuotationHistory } from '../../services/api.js'
+import QuotationHistory from '../quotation-revision/QuotationHistory.jsx'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { RequestError } from '../../components/WorkspaceContent.jsx'
@@ -89,6 +91,15 @@ export default function SupplierAwardPanel({ rfqId, user, accessToken, baseUrl }
     queryKey: compareKey, queryFn: ({ signal }) => requestAward({ ...params, action: 'compare', signal }),
     enabled: ready && buyer && status.isSuccess, retry: false, refetchInterval: 30_000,
   })
+  const history = useQuery({
+    queryKey: ['quotation-history', 'buyer', ...scope],
+    queryFn: ({ signal }) =>
+      getBuyerQuotationHistory(rfqId, { signal, accessToken, baseUrl }),
+    enabled: ready && buyer && status.isSuccess,
+    retry: false,
+    refetchInterval: 30_000,
+  })
+
   const award = useQuery({
     queryKey: awardKey, queryFn: ({ signal }) => requestAward({ ...params, signal }),
     enabled: ready && (!buyer || status.data?.status === 'awarded'), retry: false, refetchInterval: 30_000,
@@ -127,6 +138,14 @@ export default function SupplierAwardPanel({ rfqId, user, accessToken, baseUrl }
           ? <p className="rounded-xl bg-cloud p-4 text-muted">No quotations received yet.</p>
           : <QuotationComparison rows={rows} choice={choice} canSelect={canSelect} setChoice={setChoice}
               awardedQuotation={result?.award?.quotation_id} rfqId={rfqId} />
+      )}
+      {ready && buyer && status.isSuccess && (
+        <QuotationHistory
+          query={history}
+          workshopNames={new Map(
+            rows.map((quote) => [quote.workshop_id, quote.manufacturer_name])
+          )}
+        />
       )}
       {buyer && canAward && rows.some(eligible) && !reviewingAward && (
         <button type="button" className="btn btn-primary transition-transform duration-150 ease-out active:scale-[0.97] disabled:opacity-50 motion-reduce:transition-none"

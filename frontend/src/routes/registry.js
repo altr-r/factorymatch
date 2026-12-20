@@ -93,7 +93,7 @@ export const routeRegistry = [
   {
     id: 'quotation-compare', path: '/rfqs/:id/quotations/compare', label: 'Compare quotations', group: 'Buyer', roles: ['buyer'],
     icon: Scale, nav: false, shell: 'app',
-    description: 'Compare the latest quotation from each workshop for one RFQ.',
+    description: 'Compare current quotations and review previous quotation versions.',
   },
   {
     id: 'orders', path: '/orders', label: 'Orders', group: 'Workspace', roles: ['buyer', 'manufacturer'],
@@ -113,7 +113,7 @@ export const routeRegistry = [
   {
     id: 'manufacturer-invitations', path: '/manufacturer/invitations', label: 'RFQ invitations', group: 'Manufacturer', roles: ['manufacturer'],
     icon: MailOpen, nav: true, shell: 'app',
-    description: 'Review RFQs, respond to invitations, and discuss requirements with each buyer.',
+    description: 'Review RFQs, respond to invitations, discuss requirements, submit, revise and withdraw quotations.',
   },
   {
     id: 'capabilities', path: '/capabilities', label: 'Capabilities', group: 'Manufacturer', roles: ['manufacturer'],
