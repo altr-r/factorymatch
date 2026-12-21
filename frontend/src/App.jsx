@@ -19,6 +19,8 @@ import { WorkshopSearchPage } from './features/workshops/WorkshopSearchPage.jsx'
 import { MyWorkshopPage } from './features/workshops/MyWorkshopPage.jsx'
 import { AdminDashboardPage, AdminUsersPage, AdminVerificationPage } from './features/admin/AdminPages.jsx'
 import { appRoutes, authRoutes } from './routes/registry.js'
+import OrderDashboardPage from './features/order-dashboard/OrderDashboardPage.jsx'
+
 
 const pages = {
   account: <AccountStatusPage />,
@@ -32,6 +34,7 @@ const pages = {
   'rfq-detail': <RFQDetailPage />,
   quotations: <RFQListPage comparison />,
   'quotation-compare': <SupplierComparisonPage />,
+  'order-dashboard': <OrderDashboardPage />,
   orders: <OrdersPage />,
   manufacturer: <Navigate to="/my-workshop" replace />,
   'my-workshop': <MyWorkshopPage />,

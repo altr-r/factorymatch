@@ -246,6 +246,13 @@ func (h *Handler) registerRoutes(mux *http.ServeMux, cfg config.Config) {
 	mux.Handle("PATCH /api/orders/{id}/samples/{sampleId}", chain(h.reviewOrderSample, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
 	// 4.2 Production Milestone Tracking (order participants; manufacturer writes).
 	mux.Handle("GET /api/production/orders", chain(h.listProductionOrders, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
+	// 4.5 Order Dashboard and Performance Reporting (FAC-39).
+	mux.Handle("GET /api/dashboard/orders", chain(
+		h.getOrderPerformanceDashboard,
+		middleware.Logger,
+		middleware.CORS(cfg.FrontendOrigin),
+		authed(models.RoleBuyer, models.RoleManufacturer),
+	))
 	mux.Handle("GET /api/orders/{id}/milestones", chain(h.listMilestones, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
 	mux.Handle("POST /api/orders/{id}/milestones", chain(h.createMilestone, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 	mux.Handle("PATCH /api/orders/{id}/milestones/{milestoneId}", chain(h.updateMilestone, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
