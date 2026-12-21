@@ -96,6 +96,11 @@ export const routeRegistry = [
     description: 'Compare current quotations and review previous quotation versions.',
   },
   {
+  id: 'order-dashboard', path: '/dashboard/orders', label: 'Order dashboard', group: 'Workspace', roles: ['buyer', 'manufacturer'],
+  icon: LayoutDashboard, nav: true, shell: 'app',
+  description: 'Review sourcing activity, orders, production statuses, overdue milestones and completed deliveries.',
+  },
+  {
     id: 'orders', path: '/orders', label: 'Orders', group: 'Workspace', roles: ['buyer', 'manufacturer'],
     icon: PackageCheck, nav: true, shell: 'app',
     description: 'Review manufacturing orders created from awarded quotations.',

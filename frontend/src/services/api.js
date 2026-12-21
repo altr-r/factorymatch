@@ -253,3 +253,23 @@ export function getBuyerQuotationHistory(
     { signal, accessToken, baseUrl }
   );
 }
+// FAC-39: Order dashboard and performance reporting.
+export function getOrderDashboard(
+  filters = {},
+  { accessToken, signal } = {}
+) {
+  const params = new URLSearchParams();
+
+  for (const name of ["from", "to", "status"]) {
+    if (filters[name]) {
+      params.set(name, filters[name]);
+    }
+  }
+
+  const query = params.toString();
+
+  return request(
+    `/api/dashboard/orders${query ? `?${query}` : ""}`,
+    { accessToken, signal }
+  );
+}
