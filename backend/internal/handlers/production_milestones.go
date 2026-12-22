@@ -5,11 +5,11 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"strconv"
 	"time"
 
 	"factorymatch/internal/models"
 	"factorymatch/internal/services"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -38,35 +38,6 @@ type milestoneView struct {
 
 func viewMilestone(m models.Milestone, now time.Time) milestoneView {
 	return milestoneView{Milestone: m, EffectiveStatus: services.EffectiveMilestoneStatus(m, now)}
-}
-
-func productionUser(w http.ResponseWriter, r *http.Request) (models.User, bool) {
-	user, ok := currentUser(w, r)
-	if !ok {
-		return user, false
-	}
-	if user.Status != models.StatusActive || (user.Role != models.RoleBuyer && user.Role != models.RoleManufacturer) {
-		writeError(w, http.StatusForbidden, "active order participant required")
-		return user, false
-	}
-	return user, true
-}
-
-func productionOrderScope(database *gorm.DB, user models.User) *gorm.DB {
-	q := database.Model(&models.ManufacturingOrder{})
-	if user.Role == models.RoleBuyer {
-		return q.Where("manufacturing_orders.buyer_id = ?", user.ID)
-	}
-	return q.Where("EXISTS (SELECT 1 FROM workshops WHERE workshops.id = manufacturing_orders.workshop_id AND workshops.user_id = ?)", user.ID)
-}
-
-func productionID(w http.ResponseWriter, r *http.Request, key string) (uint, bool) {
-	n, err := strconv.ParseUint(r.PathValue(key), 10, strconv.IntSize)
-	if err != nil || n == 0 {
-		writeError(w, http.StatusBadRequest, "invalid "+key)
-		return 0, false
-	}
-	return uint(n), true
 }
 
 func (h *Handler) listProductionOrders(w http.ResponseWriter, r *http.Request) {
@@ -246,17 +217,9 @@ func (h *Handler) updateMilestone(w http.ResponseWriter, r *http.Request) {
 			return services.ErrMilestoneTransition
 		}
 		if m.Status != before.Status {
-			if order.SampleRequired || m.RequiresSampleApproval {
-				sample, err := latestOrderSample(tx, id)
-				if errors.Is(err, gorm.ErrRecordNotFound) {
-					return services.ErrMilestoneSample
-				}
-				if err != nil {
-					return err
-				}
-				if sample.Status != "approved" {
-					return services.ErrMilestoneSample
-				}
+			// 4.1 sample gate (order_sample.go).
+			if err := requireApprovedSample(tx, order, m); err != nil {
+				return err
 			}
 			now := time.Now().UTC()
 			m.ActualDate = &now

@@ -8,6 +8,7 @@ import (
 
 	"factorymatch/internal/models"
 	"factorymatch/internal/services"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -61,6 +62,8 @@ func (h *Handler) createSupplierAward(w http.ResponseWriter, r *http.Request) {
 			if err := tx.First(&workshop, award.WorkshopID).Error; err != nil {
 				return err
 			}
+			// 3.5: order generation is atomic with the award (manufacturing_order.go).
+			// 3.5: see ensureAwardOrder in manufacturing_order.go.
 			order, err = ensureAwardOrder(tx, rfq, award, input.SampleRequired)
 			return err
 		}

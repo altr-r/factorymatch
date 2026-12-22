@@ -18,6 +18,21 @@ import (
 	"factorymatch/internal/models"
 )
 
+// C.1 Registration and Login.
+//
+//	POST  /api/auth/register         register
+//	POST  /api/auth/login            login
+//	POST  /api/auth/logout           logout
+//	GET   /api/auth/me               me
+//	PATCH /api/auth/me               updateMe
+//	GET   /api/auth/me/status        meStatus
+//	POST  /api/auth/forgot-password  forgotPassword
+//	POST  /api/auth/reset-password   resetPassword
+//
+// Rest of C.1: internal/auth (password hashing, JWT), middleware/auth.go
+// (authentication and role checks), services/resend.go (reset email),
+// db/bootstrap_admin.go (first admin). Routes: handlers.go.
+
 type registerRequest struct {
 	Name     string `json:"name"`
 	Email    string `json:"email"`

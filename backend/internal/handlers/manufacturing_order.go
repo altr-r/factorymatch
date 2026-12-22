@@ -8,9 +8,19 @@ import (
 	"strings"
 
 	"factorymatch/internal/models"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
+
+// 3.5 Manufacturing Order Generation.
+//
+//	GET   /api/orders/{id}          getManufacturingOrder
+//	PATCH /api/orders/{id}/confirm  confirmManufacturingOrder
+//
+// No POST /api/orders exists, by design: ensureAwardOrder runs inside the
+// 3.4 award transaction (supplier_award.go) so award and order are atomic.
+// Shared order access: order_access.go. Routes: handlers.go.
 
 const awaitingConfirmation = "awaiting-confirmation"
 const inProduction = "in-production"
