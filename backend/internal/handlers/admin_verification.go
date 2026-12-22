@@ -9,6 +9,16 @@ import (
 	"factorymatch/internal/models"
 )
 
+// C.2 Administrator Verification and Access Management (admin only).
+//
+//	GET   /api/admin/workshops              listAdminWorkshops
+//	GET   /api/admin/workshops/{id}         getAdminWorkshop
+//	POST  /api/admin/workshops/{id}/verify  verifyWorkshop
+//	GET   /api/admin/users                  listAdminUsers
+//	PATCH /api/admin/users/{id}/status      updateAdminUserStatus
+//
+// Routes and role checks: handlers.go. Models: models.Workshop, models.User.
+
 // C.2 Administrator Verification and Access Management.
 // All routes are admin-only (enforced in RegisterRoutes).
 // v1 reviews the workshop profile and its photos; verification

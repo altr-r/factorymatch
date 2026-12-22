@@ -17,7 +17,7 @@ import (
 type Handler struct {
 	DB             *gorm.DB // nil when DATABASE_URL is not set
 	JWTSecret      string
-	drawingStorage drawingStorage
+	storage        fileStorage
 	AwardMailer    services.AwardMailer
 	FrontendOrigin string
 }
@@ -33,7 +33,7 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 		APIKey:    cfg.CloudinaryAPIKey,
 		APISecret: cfg.CloudinaryAPISecret,
 	}); err == nil {
-		h.drawingStorage = storage
+		h.storage = storage
 	}
 	h.registerRoutes(mux, cfg)
 }
@@ -87,6 +87,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux, cfg config.Config) {
 	mux.Handle("GET /api/workshops/{id}", chain(h.getWorkshop, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed()))
 	mux.Handle("PUT /api/workshops/{id}", chain(h.updateWorkshop, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 	mux.Handle("GET /api/workshops/{id}/public", chain(h.getPublicWorkshop, middleware.Logger, middleware.CORS(cfg.FrontendOrigin)))
+	// 1.3 Workshop Capabilities.
 	mux.Handle("GET /api/workshops/{id}/capabilities", chain(h.listCapabilities, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 	mux.Handle("POST /api/workshops/{id}/capabilities", chain(h.createCapability, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 	mux.Handle("PUT /api/workshops/{id}/capabilities/{capabilityId}", chain(h.updateCapability, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
@@ -235,10 +236,14 @@ func (h *Handler) registerRoutes(mux *http.ServeMux, cfg config.Config) {
 		authed(models.RoleBuyer),
 	))
 
+	// 3.4 Supplier Award.
 	mux.Handle("GET /api/rfqs/{id}/award", chain(h.getSupplierAward, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
 	mux.Handle("POST /api/rfqs/{id}/award", chain(h.createSupplierAward, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	// 3.5 Manufacturing Order Generation. No POST /api/orders: the award
+	// transaction generates the order (see manufacturing_order.go).
 	mux.Handle("GET /api/orders/{id}", chain(h.getManufacturingOrder, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
 	mux.Handle("PATCH /api/orders/{id}/confirm", chain(h.confirmManufacturingOrder, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
+	// 4.1 Sample Approval.
 	mux.Handle("GET /api/orders/{id}/samples", chain(h.getLatestOrderSample, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
 	mux.Handle("GET /api/orders/{id}/samples/history", chain(h.listOrderSamples, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
 	mux.Handle("GET /api/orders/{id}/samples/{sampleId}/photos/{photoId}/download-url", chain(h.downloadSamplePhotoURL, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))

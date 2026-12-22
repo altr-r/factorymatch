@@ -15,8 +15,20 @@ import (
 	"factorymatch/internal/cloudinary"
 	"factorymatch/internal/models"
 	"factorymatch/internal/services"
+
 	"gorm.io/gorm"
 )
+
+// 4.1 Sample Approval.
+//
+//	GET   /api/orders/{id}/samples                                       getLatestOrderSample
+//	GET   /api/orders/{id}/samples/history                               listOrderSamples
+//	POST  /api/orders/{id}/samples                                       submitOrderSample
+//	PATCH /api/orders/{id}/samples/{sampleId}                            reviewOrderSample
+//	GET   /api/orders/{id}/samples/{sampleId}/photos/{photoId}/download-url  downloadSamplePhotoURL
+//
+// requireApprovedSample (below) is the gate updateMilestone calls before a
+// milestone status change. Storage: file_storage.go. Routes: handlers.go.
 
 const (
 	maxSamplePhotos        = 5
@@ -201,7 +213,7 @@ func (h *Handler) submitOrderSample(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if h.drawingStorage == nil {
+	if h.storage == nil {
 		writeError(w, http.StatusServiceUnavailable, "sample photo storage is not configured")
 		return
 	}
@@ -212,7 +224,7 @@ func (h *Handler) submitOrderSample(w http.ResponseWriter, r *http.Request) {
 	uploaded := make([]models.SamplePhoto, 0, len(uploads))
 	rollback := func() {
 		for _, photo := range uploaded {
-			_ = h.drawingStorage.Destroy(r.Context(), photo.CloudinaryPublicID)
+			_ = h.storage.Destroy(r.Context(), photo.CloudinaryPublicID)
 		}
 	}
 	for _, upload := range uploads {
@@ -222,7 +234,7 @@ func (h *Handler) submitOrderSample(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "could not prepare sample photo upload")
 			return
 		}
-		result, err := h.drawingStorage.Upload(r.Context(), cloudinary.UploadRequest{
+		result, err := h.storage.Upload(r.Context(), cloudinary.UploadRequest{
 			PublicID: publicID, Filename: upload.Filename, ContentType: upload.ContentType, Data: upload.Data,
 		})
 		if err != nil {
@@ -270,7 +282,7 @@ func (h *Handler) submitOrderSample(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) downloadSamplePhotoURL(w http.ResponseWriter, r *http.Request) {
-	if h.drawingStorage == nil {
+	if h.storage == nil {
 		writeError(w, http.StatusServiceUnavailable, "sample photo storage is not configured")
 		return
 	}
@@ -296,7 +308,7 @@ func (h *Handler) downloadSamplePhotoURL(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	expiresAt := time.Now().Add(samplePhotoDownloadTTL).UTC()
-	downloadURL, err := h.drawingStorage.ViewURL(photo.CloudinaryPublicID, photo.Format, expiresAt)
+	downloadURL, err := h.storage.ViewURL(photo.CloudinaryPublicID, photo.Format, expiresAt)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not create sample photo download URL")
 		return
@@ -372,4 +384,26 @@ func writeSampleError(w http.ResponseWriter, err error) {
 	default:
 		writeError(w, http.StatusInternalServerError, "could not manage sample")
 	}
+}
+
+// requireApprovedSample is the 4.1 gate on milestone transitions: when the
+// buyer required a sample at award, or the milestone itself requires sample
+// approval, the latest sample must be approved before status can change.
+// Called from updateMilestone (production_milestones.go) inside its
+// transaction.
+func requireApprovedSample(tx *gorm.DB, order models.ManufacturingOrder, milestone models.Milestone) error {
+	if !order.SampleRequired && !milestone.RequiresSampleApproval {
+		return nil
+	}
+	sample, err := latestOrderSample(tx, order.ID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return services.ErrMilestoneSample
+	}
+	if err != nil {
+		return err
+	}
+	if sample.Status != "approved" {
+		return services.ErrMilestoneSample
+	}
+	return nil
 }
