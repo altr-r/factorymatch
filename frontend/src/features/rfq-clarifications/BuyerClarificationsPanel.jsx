@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { getBuyerRFQClarifications, getCurrentUser } from '../../services/api.js'
+import { getBuyerRFQClarifications } from '../../services/api.js'
+import { getCurrentUser } from '../auth/api.js'
 import ClarificationConversation from './ClarificationConversation.jsx'
 
 export default function BuyerClarificationsPanel({ rfqId }) {

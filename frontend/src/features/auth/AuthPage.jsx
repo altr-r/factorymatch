@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Factory, LoaderCircle } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { useAuth } from '../context/useAuth.js'
-import { useToast } from '../components/toast-context.js'
-import { roleHomePath, roleOnboardingPath, routeAllowsRole } from '../routes/registry.js'
+import { useAuth } from '../../context/useAuth.js'
+import { useToast } from '../../components/toast-context.js'
+import { roleHomePath, roleOnboardingPath, routeAllowsRole } from '../../routes/registry.js'
 
 const inputClassName = 'mt-2 h-12 w-full rounded-lg border border-line bg-white px-3.5 text-base outline-none transition-[border-color,box-shadow] duration-150 focus:border-brand focus:shadow-[0_0_0_3px_rgb(37_99_235/0.16)] disabled:cursor-not-allowed disabled:bg-cloud disabled:text-muted'
 

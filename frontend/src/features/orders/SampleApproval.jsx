@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RequestError } from '../../components/WorkspaceContent.jsx'
 import { useToast } from '../../components/toast-context.js'
-import { request, requestForm } from '../../services/api.js'
+import { getSamplePhotoDownloadUrl, listOrderSampleHistory, reviewOrderSample, submitOrderSample } from './api.js'
 import { displayDateTime } from '../../services/dates.js'
 
 function PhotoButton({ orderId, sampleId, photo }) {
@@ -13,7 +13,7 @@ function PhotoButton({ orderId, sampleId, photo }) {
     setError(null)
     const tab = window.open('', '_blank')
     try {
-      const result = await request(`/api/orders/${orderId}/samples/${sampleId}/photos/${photo.id}/download-url`)
+      const result = await getSamplePhotoDownloadUrl(orderId, sampleId, photo.id)
       if (tab) tab.location.href = result.download_url
       else window.location.href = result.download_url
     } catch (caught) {
@@ -62,19 +62,18 @@ export default function SampleApproval({ order, user, options }) {
   const client = useQueryClient()
   const notify = useToast()
   const [reviewError, setReviewError] = useState('')
-  const path = `/api/orders/${order.id}/samples`
   const key = ['production-sample-history', user.id, order.id, options.baseUrl]
   const query = useQuery({
     queryKey: key,
-    queryFn: ({ signal }) => request(`${path}/history`, { ...options, signal }),
+    queryFn: ({ signal }) => listOrderSampleHistory(order.id, { ...options, signal }),
     refetchInterval: 30_000,
   })
   const samples = Array.isArray(query.data) ? query.data : []
   const sample = samples[0]
   const mutation = useMutation({
     mutationFn: ({ formData, body }) => user.role === 'buyer'
-      ? request(`${path}/${sample.id}`, { ...options, body, method: 'PATCH' })
-      : requestForm(path, formData),
+      ? reviewOrderSample(order.id, sample.id, body, options)
+      : submitOrderSample(order.id, formData),
     onSuccess: (_updated, variables) => {
       notify(user.role === 'buyer'
         ? `Sample ${variables.body.status}.`

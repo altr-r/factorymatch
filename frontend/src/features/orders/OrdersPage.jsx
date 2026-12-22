@@ -4,9 +4,8 @@ import { Link, useSearchParams } from 'react-router'
 import { RequestError, WorkspaceContent } from '../../components/WorkspaceContent.jsx'
 import { useToast } from '../../components/toast-context.js'
 import { useAuth } from '../../context/useAuth.js'
-import { request } from '../../services/api.js'
 import { displayDate } from '../../services/dates.js'
-import { getOrder, listOrders } from './api.js'
+import { confirmOrder, getOrder, listOrders } from './api.js'
 
 const money = new Intl.NumberFormat('en-BD', { style: 'currency', currency: 'BDT', maximumFractionDigits: 0 })
 
@@ -106,7 +105,7 @@ export default function OrdersPage() {
     refetchInterval: 30_000,
   })
   const confirmation = useMutation({
-    mutationFn: (id) => request(`/api/orders/${id}/confirm`, { method: 'PATCH' }),
+    mutationFn: (id) => confirmOrder(id),
     onSuccess: (_data, id) => {
       notify(`Order #${id} confirmed.`)
       return Promise.all([

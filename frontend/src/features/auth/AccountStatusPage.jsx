@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CircleAlert, LoaderCircle, RotateCcw } from 'lucide-react'
-import { getAccountStatus, updateCurrentUser } from '../services/api.js'
-import { useToast } from '../components/toast-context.js'
+import { getAccountStatus, updateCurrentUser } from './api.js'
+import { useToast } from '../../components/toast-context.js'
 
 function formatDate(value) {
   if (!value) return 'Not recorded'

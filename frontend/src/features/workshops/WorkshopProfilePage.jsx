@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router'
 import { BadgeCheck, CalendarDays, Camera, ContactRound, Factory, Images, MapPin, Search, Send } from 'lucide-react'
 import { RequestError, WorkspaceContent } from '../../components/WorkspaceContent.jsx'
 import { useAuth } from '../../context/useAuth.js'
-import { API_BASE_URL, request } from '../../services/api.js'
+import { API_BASE_URL } from '../../services/api.js'
+import { getPublicWorkshop } from './api.js'
 import { useShortlist } from '../shortlist/useShortlist.js'
 import { SaveWorkshop } from './WorkshopCard.jsx'
 
@@ -18,7 +19,7 @@ export function WorkshopProfilePage() {
   const shortlist = useShortlist()
   const profile = useQuery({
     queryKey: ['workshop-profile', id],
-    queryFn: ({ signal }) => request(`/api/workshops/${id}/public`, { auth: false, signal }),
+    queryFn: ({ signal }) => getPublicWorkshop(id, { auth: false, signal }),
   })
   const workshop = profile.data
   const capabilities = workshop?.capabilities || []

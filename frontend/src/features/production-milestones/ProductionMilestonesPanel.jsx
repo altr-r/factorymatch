@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { listOrders, listMilestones, saveMilestone } from './api.js'
+import { listMilestones, saveMilestone } from './api.js'
+import { listOrders } from '../orders/api.js'
 import { localDateTime } from '../../services/dates.js'
-import SampleApproval from './SampleApproval.jsx'
+import SampleApproval from '../orders/SampleApproval.jsx'
 
 const labels = { planned: 'Planned', 'in-progress': 'In progress', done: 'Done', overdue: 'Overdue' }
 const colors = { planned: 'bg-cloud text-muted', 'in-progress': 'bg-blue-50 text-brand-dark', done: 'bg-emerald-50 text-success', overdue: 'bg-amber-50 text-warning' }

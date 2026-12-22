@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ArrowLeft, Factory, LoaderCircle } from 'lucide-react'
-import { forgotPassword, resetPassword } from '../services/api.js'
-import { useToast } from '../components/toast-context.js'
+import { forgotPassword, resetPassword } from './api.js'
+import { useToast } from '../../components/toast-context.js'
 
 const inputClassName = 'mt-2 h-12 w-full rounded-lg border border-line bg-white px-3.5 text-base outline-none transition-[border-color,box-shadow] duration-150 focus:border-brand focus:shadow-[0_0_0_3px_rgb(37_99_235/0.16)] disabled:bg-cloud'
 
