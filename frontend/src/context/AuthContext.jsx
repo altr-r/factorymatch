@@ -6,7 +6,7 @@ import {
   login as loginRequest,
   logout as logoutRequest,
   register as registerRequest,
-} from '../services/api.js'
+} from '../features/auth/api.js'
 
 const TOKEN_KEY = 'token'
 

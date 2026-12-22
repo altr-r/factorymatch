@@ -42,9 +42,6 @@ export async function request(path, { method = "GET", body, auth = true, accessT
   return payload;
 }
 
-export function getMyWorkshop() {
-  return request("/api/manufacturer/workshop");
-}
 
 export function listCapabilities(workshopId) {
   return request(`/api/workshops/${workshopId}/capabilities`);
@@ -70,42 +67,10 @@ export function deleteCapability(workshopId, capabilityId) {
   });
 }
 
-export function login(email, password) {
-  return request("/api/auth/login", {
-    method: "POST",
-    body: { email, password },
-    auth: false,
-  });
-}
 
-export function register({ name, email, password, role }) {
-  return request("/api/auth/register", {
-    method: "POST",
-    body: { name, email, password, role },
-    auth: false,
-  });
-}
 
-export function logout() {
-  return request("/api/auth/logout", { method: "POST" });
-}
 
-export function getCurrentUser() {
-  return request("/api/auth/me");
-}
 
-export function forgotPassword(email) {
-  return request("/api/auth/forgot-password", { method: "POST", body: { email }, auth: false });
-}
-export function resetPassword(token, password) {
-  return request("/api/auth/reset-password", { method: "POST", body: { token, password }, auth: false });
-}
-export function updateCurrentUser(name) {
-  return request("/api/auth/me", { method: "PATCH", body: { name } });
-}
-export function getAccountStatus() {
-  return request("/api/auth/me/status");
-}
 
 export function getRFQMatches(rfqId, district = "") {
   const query = district ? `?district=${encodeURIComponent(district)}` : "";
@@ -196,21 +161,8 @@ export async function requestForm(path, formData) {
   return payload;
 }
 
-export function listRFQDrawings(rfqId) {
-  return request(`/api/rfqs/${rfqId}/drawings`);
-}
 
-export function uploadRFQDrawing(rfqId, file, name, note) {
-  const form = new FormData();
-  form.append("file", file);
-  form.append("name", name);
-  if (note) form.append("note", note);
-  return requestForm(`/api/buyer/rfqs/${rfqId}/drawings`, form);
-}
 
-export function getRFQDrawingDownloadUrl(rfqId, drawingId) {
-  return request(`/api/rfqs/${rfqId}/drawings/${drawingId}/download-url`);
-}
 // FAC-40: Quotation revision and withdrawal.
 
 export function getInvitationQuotation(invitationId, { signal } = {}) {

@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  getCurrentUser,
   listManufacturerInvitations,
   respondToRFQInvitation,
 } from '../../services/api.js'
+import { getCurrentUser } from "../auth/api.js";
 import ManufacturerClarificationsPanel from '../rfq-clarifications/ManufacturerClarificationsPanel.jsx'
 import InvitationQuotation from './InvitationQuotation.jsx'
 import InvitationDrawings from '../rfq-drawings/InvitationDrawings.jsx'

@@ -4,7 +4,8 @@ import { Link } from 'react-router'
 import { BadgeCheck, Building2, Camera, ClipboardCheck, ContactRound, Eye, ImagePlus, MapPin, Pencil, Save, Trash2, X } from 'lucide-react'
 import { RequestError, WorkspaceContent } from '../../components/WorkspaceContent.jsx'
 import { useAuth } from '../../context/useAuth.js'
-import { API_BASE_URL, request } from '../../services/api.js'
+import { request } from '../../services/api.js'
+import { deleteWorkshopPhoto, listMyWorkshopPhotos, saveWorkshop, uploadWorkshopPhoto } from './api.js'
 import { AuthenticatedWorkshopPhoto } from './AuthenticatedWorkshopPhoto.jsx'
 
 const statusCopy = {
@@ -69,10 +70,7 @@ function WorkshopForm({ workshop, queryKey, onSaved, onCancel }) {
   const client = useQueryClient()
   const [notice, setNotice] = useState('')
   const save = useMutation({
-    mutationFn: (body) => request(workshop ? `/api/workshops/${workshop.id}` : '/api/workshops', {
-      method: workshop ? 'PUT' : 'POST',
-      body,
-    }),
+    mutationFn: (body) => saveWorkshop(workshop, body),
     onSuccess: async (saved) => {
       client.setQueryData(queryKey, saved)
       setNotice(workshop ? 'Workshop profile saved.' : 'Workshop created and submitted for review.')
@@ -136,20 +134,6 @@ function WorkshopForm({ workshop, queryKey, onSaved, onCancel }) {
   )
 }
 
-async function uploadPhoto(workshopId, file, caption) {
-  const body = new FormData()
-  body.append('photo', file)
-  body.append('caption', caption)
-  const response = await fetch(`${API_BASE_URL}/api/workshops/${workshopId}/photos`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}` },
-    body,
-  })
-  const payload = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(payload?.error || `Photo upload failed (${response.status})`)
-  return payload
-}
-
 function PhotoManager({ workshop }) {
   const { user } = useAuth()
   const client = useQueryClient()
@@ -163,7 +147,7 @@ function PhotoManager({ workshop }) {
   // reload and old ones can still be deleted.
   const photosQuery = useQuery({
     queryKey: photosKey,
-    queryFn: ({ signal }) => request('/api/manufacturer/workshop/photos', { signal }),
+    queryFn: ({ signal }) => listMyWorkshopPhotos({ signal }),
   })
   const photos = Array.isArray(photosQuery.data) ? photosQuery.data : []
 
@@ -172,7 +156,7 @@ function PhotoManager({ workshop }) {
   }, [preview])
 
   const upload = useMutation({
-    mutationFn: () => uploadPhoto(workshop.id, file, caption.trim()),
+    mutationFn: () => uploadWorkshopPhoto(workshop.id, file, caption.trim()),
     onSuccess: async () => {
       setFile(null)
       setCaption('')
@@ -182,7 +166,7 @@ function PhotoManager({ workshop }) {
     },
   })
   const remove = useMutation({
-    mutationFn: (photoId) => request(`/api/workshops/${workshop.id}/photos/${photoId}`, { method: 'DELETE' }),
+    mutationFn: (photoId) => deleteWorkshopPhoto(workshop.id, photoId),
     onSuccess: async () => {
       setConfirmingId(null)
       setNotice('Photo deleted.')

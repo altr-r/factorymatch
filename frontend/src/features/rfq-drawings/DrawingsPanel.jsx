@@ -7,7 +7,7 @@ import {
   getRFQDrawingDownloadUrl,
   listRFQDrawings,
   uploadRFQDrawing,
-} from '../../services/api.js'
+} from './api.js'
 
 const MAX_BYTES = 10 * 1024 * 1024
 const ACCEPT = '.pdf,.png,.jpg,.jpeg,.dwg,.dxf,.step,.stp,.zip'

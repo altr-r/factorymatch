@@ -4,10 +4,10 @@ import { Link } from 'react-router'
 import {
   createCapability,
   deleteCapability,
-  getMyWorkshop,
   listCapabilities,
   updateCapability,
 } from '../../services/api.js'
+import { getMyWorkshop } from '../workshops/api.js'
 
 const emptyForm = {
   process: '',

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ImageOff } from 'lucide-react'
 import { useAuth } from '../../context/useAuth.js'
-import { request } from '../../services/api.js'
+import { getWorkshopPhotoViewUrl } from './api.js'
 
 // Previous-work photos that are not public yet: an <img> cannot send the
 // Bearer JWT, so ask the API for a short-lived signed view URL first and
@@ -15,7 +15,7 @@ export function AuthenticatedWorkshopPhoto({ workshopId, photo, alt }) {
     // The signed URL is a credential issued to this user, so never share a
     // cached one across accounts.
     queryKey: ['workshop-photo-view-url', user?.id, workshopId, photo.id],
-    queryFn: ({ signal }) => request(`/api/workshops/${workshopId}/photos/${photo.id}/view-url`, { signal }),
+    queryFn: ({ signal }) => getWorkshopPhotoViewUrl(workshopId, photo.id, { signal }),
     enabled: Boolean(user),
     // Signed URLs live 15 minutes. Treat one as stale well before that so a
     // remount mints a fresh URL, but do not refetch on window focus: the
