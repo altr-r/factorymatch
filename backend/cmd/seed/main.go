@@ -20,6 +20,11 @@ import (
 
 type workshopSeed struct {
 	OwnerName, OwnerEmail, Name, Address, Contact, Areas, Description string
+	// District/Division/Latitude/Longitude are pre-set demo coordinates
+	// matching Address (seed bypasses the 1.2 handler, so no Nominatim
+	// call happens here). Live geocoding proof is editing an address.
+	District, Division string
+	Latitude, Longitude float64
 	Capabilities []models.Capability
 }
 
@@ -48,15 +53,15 @@ func main() {
 		if err != nil { return err }
 		if err := upsertOrganization(tx, buyer.ID); err != nil { return err }
 		seeds := []workshopSeed{
-			{"Demo Manufacturer", "manufacturer@factorymatch.local", "Precision Works Ltd.", "Gazipur, Dhaka", "01700000001 · orders@precisionworks.local", "Dhaka, Gazipur, Narayanganj", "CNC machining and sheet-metal fabrication for enclosures, brackets, and production fixtures.", []models.Capability{
+			{"Demo Manufacturer", "manufacturer@factorymatch.local", "Precision Works Ltd.", "Gazipur, Dhaka", "01700000001 · orders@precisionworks.local", "Dhaka, Gazipur, Narayanganj", "CNC machining and sheet-metal fabrication for enclosures, brackets, and production fixtures.", "Gazipur District", "Dhaka Division", 23.9999, 90.4203, []models.Capability{
 				{Process: "CNC machining", Material: "Aluminium", MachineType: "3-axis CNC mill", MinDimension: "10 x 10 x 10 mm", MaxDimension: "600 x 400 x 200 mm", MOQ: 10, LeadTimeDays: 7},
 				{Process: "Sheet metal fabrication", Material: "Stainless steel", MachineType: "CNC press brake", MinDimension: "50 x 50 x 1 mm", MaxDimension: "1500 x 1000 x 6 mm", MOQ: 25, LeadTimeDays: 10},
 			}},
-			{"Demo Manufacturer Two", "manufacturer2@factorymatch.local", "Dhaka Metalcraft", "Tongi, Gazipur", "01700000002 · hello@dhakametalcraft.local", "Dhaka, Gazipur", "Precision aluminium and mild-steel components for machinery and electronics assemblies.", []models.Capability{
+			{"Demo Manufacturer Two", "manufacturer2@factorymatch.local", "Dhaka Metalcraft", "Tongi, Gazipur", "01700000002 · hello@dhakametalcraft.local", "Dhaka, Gazipur", "Precision aluminium and mild-steel components for machinery and electronics assemblies.", "Gazipur District", "Dhaka Division", 23.8914, 90.4016, []models.Capability{
 				{Process: "CNC machining", Material: "Aluminium", MachineType: "4-axis CNC mill", MinDimension: "5 x 5 x 5 mm", MaxDimension: "800 x 500 x 300 mm", MOQ: 5, LeadTimeDays: 5},
 				{Process: "Laser cutting", Material: "Mild steel", MachineType: "Fiber laser cutter", MinDimension: "20 x 20 x 1 mm", MaxDimension: "3000 x 1500 x 12 mm", MOQ: 20, LeadTimeDays: 6},
 			}},
-			{"Demo Manufacturer Three", "manufacturer3@factorymatch.local", "Chattogram Plastics", "Patenga, Chattogram", "01700000003 · sales@chattogramplastics.local", "Chattogram, Dhaka", "Injection-moulded ABS and polypropylene parts for consumer and industrial products.", []models.Capability{
+			{"Demo Manufacturer Three", "manufacturer3@factorymatch.local", "Chattogram Plastics", "Patenga, Chattogram", "01700000003 · sales@chattogramplastics.local", "Chattogram, Dhaka", "Injection-moulded ABS and polypropylene parts for consumer and industrial products.", "Chattogram District", "Chattogram Division", 22.2386, 91.8032, []models.Capability{
 				{Process: "Injection moulding", Material: "ABS", MachineType: "180-ton injection moulding machine", MinDimension: "10 x 10 x 2 mm", MaxDimension: "400 x 300 x 150 mm", MOQ: 500, LeadTimeDays: 14},
 			}},
 		}
@@ -104,9 +109,9 @@ func upsertOrganization(tx *gorm.DB, buyerID uint) error {
 func upsertWorkshop(tx *gorm.DB, ownerID, adminID uint, now time.Time, seed workshopSeed) (models.Workshop, error) {
 	var workshop models.Workshop
 	err := tx.Where("user_id = ?", ownerID).Order("id").First(&workshop).Error
-	values := map[string]any{"name": seed.Name, "address": seed.Address, "contact_details": seed.Contact, "operating_locations": seed.Areas, "description": seed.Description, "verified": true, "verification_status": "approved", "verification_note": "Approved demo workshop.", "verified_by": adminID, "verified_at": now}
+	values := map[string]any{"name": seed.Name, "address": seed.Address, "district": seed.District, "division": seed.Division, "latitude": seed.Latitude, "longitude": seed.Longitude, "geocoded_at": now, "contact_details": seed.Contact, "operating_locations": seed.Areas, "description": seed.Description, "verified": true, "verification_status": "approved", "verification_note": "Approved demo workshop.", "verified_by": adminID, "verified_at": now}
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		workshop = models.Workshop{UserID: ownerID, Name: seed.Name, Address: seed.Address, ContactDetails: seed.Contact, OperatingLocations: seed.Areas, Description: seed.Description, Verified: true, VerificationStatus: "approved", VerificationNote: "Approved demo workshop.", VerifiedBy: &adminID, VerifiedAt: &now}
+		workshop = models.Workshop{UserID: ownerID, Name: seed.Name, Address: seed.Address, District: seed.District, Division: seed.Division, Latitude: &seed.Latitude, Longitude: &seed.Longitude, GeocodedAt: &now, ContactDetails: seed.Contact, OperatingLocations: seed.Areas, Description: seed.Description, Verified: true, VerificationStatus: "approved", VerificationNote: "Approved demo workshop.", VerifiedBy: &adminID, VerifiedAt: &now}
 		return workshop, tx.Create(&workshop).Error
 	}
 	if err != nil { return workshop, err }

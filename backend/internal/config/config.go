@@ -23,6 +23,8 @@ type Config struct {
 	ResendAPIKey        string
 	ResendFromEmail     string
 	ResendTestTo        string
+	GeocodingBaseURL    string
+	GeocodingUserAgent  string
 }
 
 func getenv(key, fallback string) string {
@@ -52,6 +54,8 @@ func Load() Config {
 		ResendAPIKey:        strings.TrimSpace(os.Getenv("RESEND_API_KEY")),
 		ResendFromEmail:     strings.TrimSpace(os.Getenv("RESEND_FROM_EMAIL")),
 		ResendTestTo:        strings.TrimSpace(os.Getenv("RESEND_TEST_TO")),
+		GeocodingBaseURL:    strings.TrimSpace(os.Getenv("GEOCODING_BASE_URL")),
+		GeocodingUserAgent:  strings.TrimSpace(os.Getenv("GEOCODING_USER_AGENT")),
 	}
 }
 

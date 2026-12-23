@@ -8,6 +8,7 @@ import (
 
 	"factorymatch/internal/cloudinary"
 	"factorymatch/internal/config"
+	"factorymatch/internal/geocoding"
 	"factorymatch/internal/middleware"
 	"factorymatch/internal/models"
 	"factorymatch/internal/services"
@@ -20,6 +21,9 @@ type Handler struct {
 	storage        fileStorage
 	AwardMailer    services.AwardMailer
 	FrontendOrigin string
+	// geocoder resolves workshop addresses (1.2). Interface so tests can
+	// substitute a fake; nil disables geocoding (fail-soft).
+	geocoder workshopGeocoder
 }
 
 // RegisterRoutes mounts every route on mux.
@@ -34,6 +38,12 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 		APISecret: cfg.CloudinaryAPISecret,
 	}); err == nil {
 		h.storage = storage
+	}
+	if geocoder, err := geocoding.New(geocoding.Config{
+		BaseURL:   cfg.GeocodingBaseURL,
+		UserAgent: cfg.GeocodingUserAgent,
+	}); err == nil {
+		h.geocoder = geocoder
 	}
 	h.registerRoutes(mux, cfg)
 }
