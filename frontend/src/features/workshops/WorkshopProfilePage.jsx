@@ -7,6 +7,7 @@ import { API_BASE_URL } from '../../services/api.js'
 import { getPublicWorkshop } from './api.js'
 import { useShortlist } from '../shortlist/useShortlist.js'
 import { SaveWorkshop } from './WorkshopCard.jsx'
+import { WorkshopMap } from './WorkshopMap.jsx'
 
 function formatDate(value) {
   if (!value) return 'Not recorded'
@@ -39,7 +40,7 @@ export function WorkshopProfilePage() {
                   <div className="min-w-0">
                     <p className="flex items-center gap-2 text-sm font-semibold text-blue-200"><Factory size={16} /> Verified manufacturer</p>
                     <h2 className="mt-2 break-words text-3xl font-semibold tracking-[-0.02em]">{workshop.name}</h2>
-                    <p className="mt-3 flex items-center gap-2 text-sm text-blue-100"><MapPin size={16} /> {[workshop.address, workshop.operating_locations].filter(Boolean).join(' · ')}</p>
+                    <p className="mt-3 flex items-center gap-2 text-sm text-blue-100"><MapPin size={16} /> {[workshop.address, [workshop.district, workshop.division].filter(Boolean).join(', '), workshop.operating_locations].filter(Boolean).join(' · ')}</p>
                   </div>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-800 ring-1 ring-inset ring-green-200">
                     <BadgeCheck size={15} /> Admin verified
@@ -57,6 +58,10 @@ export function WorkshopProfilePage() {
                 <p className="mt-3 max-w-3xl whitespace-pre-wrap leading-7 text-ink">{workshop.description || 'This workshop has not added a description yet.'}</p>
               </div>
             </section>
+
+            <WorkshopMap latitude={workshop.latitude} longitude={workshop.longitude}
+              name={workshop.name} address={workshop.address}
+              district={workshop.district} division={workshop.division} />
 
             <section aria-label="Capabilities" className="rounded-2xl border border-line bg-white p-6">
               <h3 className="text-xl font-semibold text-navy">Capabilities</h3>
