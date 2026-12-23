@@ -23,7 +23,8 @@ type Handler struct {
 	FrontendOrigin string
 	// geocoder resolves workshop addresses (1.2). Interface so tests can
 	// substitute a fake; nil disables geocoding (fail-soft).
-	geocoder workshopGeocoder
+	geocoder  workshopGeocoder
+	assistant *aiAssistant
 }
 
 // RegisterRoutes mounts every route on mux.
@@ -45,6 +46,10 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 	}); err == nil {
 		h.geocoder = geocoder
 	}
+	h.assistant = newAIAssistant(
+		cfg.GeminiAPIKey,
+		cfg.GeminiModel,
+	)
 	h.registerRoutes(mux, cfg)
 }
 
@@ -109,6 +114,13 @@ func (h *Handler) registerRoutes(mux *http.ServeMux, cfg config.Config) {
 	mux.Handle("GET /api/workshops/{id}/photos/{photoId}/view-url", chain(h.workshopPhotoViewURL, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed()))
 	mux.Handle("DELETE /api/workshops/{id}/photos/{photoId}", chain(h.deleteWorkshopPhoto, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 
+	// AI Assistant — buyer procurement guidance.
+	mux.Handle("POST /api/buyer/ai-assistant", chain(
+		h.generateAIPlan,
+		middleware.Logger,
+		middleware.CORS(cfg.FrontendOrigin),
+		authed(models.RoleBuyer),
+	))
 	// 1.1 Buyer Organization Profile.
 	mux.Handle("POST /api/buyer/profile", chain(
 		h.createBuyerProfile,

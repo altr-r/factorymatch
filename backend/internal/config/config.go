@@ -25,6 +25,8 @@ type Config struct {
 	ResendTestTo        string
 	GeocodingBaseURL    string
 	GeocodingUserAgent  string
+	GeminiAPIKey        string
+	GeminiModel         string
 }
 
 func getenv(key, fallback string) string {
@@ -56,6 +58,8 @@ func Load() Config {
 		ResendTestTo:        strings.TrimSpace(os.Getenv("RESEND_TEST_TO")),
 		GeocodingBaseURL:    strings.TrimSpace(os.Getenv("GEOCODING_BASE_URL")),
 		GeocodingUserAgent:  strings.TrimSpace(os.Getenv("GEOCODING_USER_AGENT")),
+		GeminiAPIKey:        strings.TrimSpace(os.Getenv("GEMINI_API_KEY")),
+		GeminiModel:         getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
 	}
 }
 
