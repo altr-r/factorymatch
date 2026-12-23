@@ -7,6 +7,7 @@ import { useAuth } from '../../context/useAuth.js'
 import { request } from '../../services/api.js'
 import { deleteWorkshopPhoto, listMyWorkshopPhotos, saveWorkshop, uploadWorkshopPhoto } from './api.js'
 import { AuthenticatedWorkshopPhoto } from './AuthenticatedWorkshopPhoto.jsx'
+import { WorkshopMap } from './WorkshopMap.jsx'
 
 const statusCopy = {
   pending: ['Pending review', 'Your workshop is waiting for administrator review. Buyers cannot discover it yet.'],
@@ -283,6 +284,9 @@ function ProfileView({ workshop, onEdit }) {
           </div>
         </div>
       </section>
+      <WorkshopMap latitude={workshop.latitude} longitude={workshop.longitude}
+        name={workshop.name} address={workshop.address}
+        district={workshop.district} division={workshop.division} />
       <section aria-label="Capabilities summary" className="rounded-2xl border border-line bg-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-semibold text-navy">Capabilities</h2>
