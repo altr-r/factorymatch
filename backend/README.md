@@ -37,7 +37,7 @@ internal/handlers/     routes + handlers, one file per feature area
 - Endpoints use the `/api/...` paths agreed on the Jira board (FAC cards).
 - `go.mod` is pinned to Go 1.25.1: the latest x/crypto needs Go 1.26, so
   do not run `go get -u` on x/crypto / x/text / x/sync.
-- Workshop photos, technical drawings, and sample photos live in
+- Workshop photos, technical drawings, sample photos, and inspection photos live in
   Cloudinary as authenticated assets. The backend checks access and
   issues short-lived signed URLs; without Cloudinary env, upload and
   viewing return 503.

@@ -313,16 +313,60 @@ type Milestone struct {
 
 // Inspection is a 4.3 quality inspection record.
 type Inspection struct {
-	ID         uint      `gorm:"primaryKey" json:"id"`
-	OrderID    uint      `gorm:"index" json:"order_id"`
-	Checklist  string    `json:"checklist"`
-	Results    string    `json:"results"`
-	PhotoURLs  string    `json:"photo_urls"`
-	IssueNotes string    `json:"issue_notes"`
-	Status     string    `json:"status"` // recorded, flagged, resolved
-	Resolution string    `json:"resolution"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	ID          uint               `gorm:"primaryKey" json:"id"`
+	OrderID     uint               `gorm:"index;not null" json:"order_id"`
+	Order       ManufacturingOrder `gorm:"constraint:OnDelete:RESTRICT;" json:"-"`
+	CreatedByID *uint              `gorm:"index" json:"created_by_id,omitempty"`
+	Checklist   string             `gorm:"type:text;not null" json:"checklist"`
+	Results     string             `gorm:"type:text;not null" json:"results"`
+	PhotoURLs   string             `gorm:"type:text" json:"-"`
+	IssueNotes  string             `gorm:"type:text" json:"issue_notes"`
+	Status      string             `json:"-"`
+	Resolution  string             `gorm:"type:text" json:"-"`
+	CreatedAt   time.Time          `json:"created_at"`
+	UpdatedAt   time.Time          `json:"updated_at"`
+}
+
+// InspectionPhoto is a private 4.3 inspection photograph.
+type InspectionPhoto struct {
+	ID                 uint       `gorm:"primaryKey" json:"id"`
+	InspectionID       uint       `gorm:"index;not null" json:"inspection_id"`
+	Inspection         Inspection `gorm:"constraint:OnDelete:RESTRICT;" json:"-"`
+	OriginalFilename   string     `gorm:"size:255;not null" json:"original_filename"`
+	ContentType        string     `gorm:"size:100;not null" json:"content_type"`
+	SizeBytes          int64      `json:"size_bytes"`
+	UploadedByID       uint       `gorm:"index;not null" json:"uploaded_by_id"`
+	CloudinaryPublicID string     `gorm:"size:512;uniqueIndex;not null" json:"-"`
+	ResourceType       string     `gorm:"size:20;not null" json:"-"`
+	DeliveryType       string     `gorm:"size:20;not null" json:"-"`
+	Format             string     `gorm:"size:10;not null" json:"format"`
+	CreatedAt          time.Time  `json:"created_at"`
+}
+
+// QualityIssue is one issue recorded during an inspection.
+type QualityIssue struct {
+	ID           uint       `gorm:"primaryKey" json:"id"`
+	InspectionID uint       `gorm:"index;not null" json:"inspection_id"`
+	Inspection   Inspection `gorm:"constraint:OnDelete:RESTRICT;" json:"-"`
+	Description  string     `gorm:"type:text;not null" json:"description"`
+	Status       string     `gorm:"size:32;not null;index;check:chk_quality_issue_status,status IN ('open', 'under-review', 'resolved', 'closed')" json:"status"`
+	OpenedByID   uint       `gorm:"index;not null" json:"opened_by_id"`
+	Resolution   string     `gorm:"type:text" json:"resolution"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
+}
+
+// QualityIssueEvent preserves every status transition and its documentation.
+type QualityIssueEvent struct {
+	ID             uint         `gorm:"primaryKey" json:"id"`
+	QualityIssueID uint         `gorm:"index;not null" json:"quality_issue_id"`
+	QualityIssue   QualityIssue `gorm:"constraint:OnDelete:RESTRICT;" json:"-"`
+	ActorID        uint         `gorm:"index;not null" json:"actor_id"`
+	Action         string       `gorm:"size:32;not null" json:"action"`
+	FromStatus     string       `gorm:"size:32" json:"from_status,omitempty"`
+	ToStatus       string       `gorm:"size:32;not null;check:chk_quality_issue_event_status,to_status IN ('open', 'under-review', 'resolved', 'closed')" json:"to_status"`
+	Comment        string       `gorm:"type:text" json:"comment"`
+	CreatedAt      time.Time    `json:"created_at"`
 }
 
 // Delivery is a 4.4 dispatch / acceptance record.
