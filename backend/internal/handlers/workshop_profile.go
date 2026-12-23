@@ -1,13 +1,16 @@
 package handlers
 
 import (
+	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"time"
 
 	"gorm.io/gorm"
 
+	"factorymatch/internal/geocoding"
 	"factorymatch/internal/models"
 )
 
@@ -21,6 +24,35 @@ import (
 //
 // Photos: workshop_photos.go. loadWorkshop and workshopIsPublic are shared
 // with C.2, 1.3 and 1.5. Routes: handlers.go.
+
+// workshopGeocoder is the slice of the Nominatim client 1.2 needs.
+type workshopGeocoder interface {
+	Geocode(ctx context.Context, address string) (geocoding.Result, error)
+}
+
+// applyGeocode resolves ws.Address via Nominatim and stores the result on
+// ws. Fail-soft by design: any provider failure clears the structured
+// location and the profile still saves — a workshop save never blocks on
+// a third-party courtesy service, and stale coordinates never survive an
+// address change.
+func (h *Handler) applyGeocode(ctx context.Context, ws *models.Workshop) {
+	ws.District, ws.Division = "", ""
+	ws.Latitude, ws.Longitude, ws.GeocodedAt = nil, nil, nil
+	if h.geocoder == nil {
+		return
+	}
+	result, err := h.geocoder.Geocode(ctx, ws.Address)
+	if err != nil {
+		log.Printf("workshop geocode %q: %v", ws.Address, err)
+		return
+	}
+	now := time.Now().UTC()
+	ws.District = result.District
+	ws.Division = result.Division
+	ws.Latitude = &result.Latitude
+	ws.Longitude = &result.Longitude
+	ws.GeocodedAt = &now
+}
 
 type workshopRequest struct {
 	Name               string `json:"name"`
@@ -79,6 +111,7 @@ func (h *Handler) createWorkshop(w http.ResponseWriter, r *http.Request) {
 		Description:        req.Description,
 		VerificationStatus: "pending",
 	}
+	h.applyGeocode(r.Context(), &ws)
 	if err := h.DB.Create(&ws).Error; err != nil {
 		writeError(w, http.StatusInternalServerError, "could not create workshop")
 		return
@@ -156,11 +189,15 @@ func (h *Handler) updateWorkshop(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
+	addressChanged := req.Address != ws.Address
 	ws.Name = req.Name
 	ws.Address = req.Address
 	ws.ContactDetails = req.ContactDetails
 	ws.OperatingLocations = req.OperatingLocations
 	ws.Description = req.Description
+	if addressChanged {
+		h.applyGeocode(r.Context(), &ws)
+	}
 	if err := h.DB.Save(&ws).Error; err != nil {
 		writeError(w, http.StatusInternalServerError, "could not update workshop")
 		return
@@ -175,6 +212,10 @@ type publicWorkshopResponse struct {
 	ContactDetails     string                  `json:"contact_details"`
 	OperatingLocations string                  `json:"operating_locations"`
 	Description        string                  `json:"description"`
+	District           string                  `json:"district"`
+	Division           string                  `json:"division"`
+	Latitude           *float64                `json:"latitude"`
+	Longitude          *float64                `json:"longitude"`
 	Verified           bool                    `json:"verified"`
 	CreatedAt          time.Time               `json:"created_at"`
 	UpdatedAt          time.Time               `json:"updated_at"`
@@ -190,6 +231,10 @@ func toPublicWorkshop(ws models.Workshop) publicWorkshopResponse {
 		ContactDetails:     ws.ContactDetails,
 		OperatingLocations: ws.OperatingLocations,
 		Description:        ws.Description,
+		District:           ws.District,
+		Division:           ws.Division,
+		Latitude:           ws.Latitude,
+		Longitude:          ws.Longitude,
 		Verified:           ws.Verified,
 		CreatedAt:          ws.CreatedAt,
 		UpdatedAt:          ws.UpdatedAt,

@@ -74,7 +74,15 @@ type Workshop struct {
 	ContactDetails     string `json:"contact_details"`
 	OperatingLocations string `json:"operating_locations"`
 	Description        string `json:"description"`
-	Verified           bool   `json:"verified"`
+	// Structured location from Nominatim geocoding of Address at save
+	// time (1.2). All nullable: null coordinates mean "not geocoded"
+	// (provider down or no match), distinct from a real 0,0.
+	District   string     `json:"district"`
+	Division   string     `json:"division"`
+	Latitude   *float64   `json:"latitude"`
+	Longitude  *float64   `json:"longitude"`
+	GeocodedAt *time.Time `json:"geocoded_at"`
+	Verified   bool       `json:"verified"`
 	// VerificationStatus is the C.2 review state: pending, under-review,
 	// correction-requested or approved. VerificationNote records the admin's
 	// reason (e.g. why a correction was requested).
