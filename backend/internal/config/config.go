@@ -11,22 +11,26 @@ import (
 )
 
 type Config struct {
-	Port                string
-	ListenHost          string
-	DatabaseURL         string
-	JWTSecret           string
-	FrontendOrigin      string
-	CloudinaryCloudName string
-	CloudinaryAPIKey    string
-	CloudinaryAPISecret string
-	InitialAdminEmail   string
-	ResendAPIKey        string
-	ResendFromEmail     string
-	ResendTestTo        string
-	GeocodingBaseURL    string
-	GeocodingUserAgent  string
-	GeminiAPIKey        string
-	GeminiModel         string
+	Port                  string
+	ListenHost            string
+	DatabaseURL           string
+	JWTSecret             string
+	FrontendOrigin        string
+	CloudinaryCloudName   string
+	CloudinaryAPIKey      string
+	CloudinaryAPISecret   string
+	InitialAdminEmail     string
+	ResendAPIKey          string
+	ResendFromEmail       string
+	ResendTestTo          string
+	GeocodingBaseURL      string
+	GeocodingUserAgent    string
+	GeminiAPIKey          string
+	GeminiModel           string
+	SteadfastAPIKey       string
+	SteadfastSecretKey    string
+	SteadfastBaseURL      string
+	SteadfastWebhookToken string
 }
 
 func getenv(key, fallback string) string {
@@ -44,22 +48,26 @@ func Load() Config {
 	_ = godotenv.Load("backend/.env")
 
 	return Config{
-		Port:                getenv("PORT", "8080"),
-		ListenHost:          os.Getenv("LISTEN_HOST"),
-		DatabaseURL:         os.Getenv("DATABASE_URL"),
-		JWTSecret:           getenv("JWT_SECRET", "dev-secret"),
-		FrontendOrigin:      getenv("FRONTEND_ORIGIN", "http://localhost:5173"),
-		CloudinaryCloudName: strings.TrimSpace(os.Getenv("CLOUDINARY_CLOUD_NAME")),
-		CloudinaryAPIKey:    strings.TrimSpace(os.Getenv("CLOUDINARY_API_KEY")),
-		CloudinaryAPISecret: strings.TrimSpace(os.Getenv("CLOUDINARY_API_SECRET")),
-		InitialAdminEmail:   strings.ToLower(strings.TrimSpace(os.Getenv("INITIAL_ADMIN_EMAIL"))),
-		ResendAPIKey:        strings.TrimSpace(os.Getenv("RESEND_API_KEY")),
-		ResendFromEmail:     strings.TrimSpace(os.Getenv("RESEND_FROM_EMAIL")),
-		ResendTestTo:        strings.TrimSpace(os.Getenv("RESEND_TEST_TO")),
-		GeocodingBaseURL:    strings.TrimSpace(os.Getenv("GEOCODING_BASE_URL")),
-		GeocodingUserAgent:  strings.TrimSpace(os.Getenv("GEOCODING_USER_AGENT")),
-		GeminiAPIKey:        strings.TrimSpace(os.Getenv("GEMINI_API_KEY")),
-		GeminiModel:         getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
+		Port:                  getenv("PORT", "8080"),
+		ListenHost:            os.Getenv("LISTEN_HOST"),
+		DatabaseURL:           os.Getenv("DATABASE_URL"),
+		JWTSecret:             getenv("JWT_SECRET", "dev-secret"),
+		FrontendOrigin:        getenv("FRONTEND_ORIGIN", "http://localhost:5173"),
+		CloudinaryCloudName:   strings.TrimSpace(os.Getenv("CLOUDINARY_CLOUD_NAME")),
+		CloudinaryAPIKey:      strings.TrimSpace(os.Getenv("CLOUDINARY_API_KEY")),
+		CloudinaryAPISecret:   strings.TrimSpace(os.Getenv("CLOUDINARY_API_SECRET")),
+		InitialAdminEmail:     strings.ToLower(strings.TrimSpace(os.Getenv("INITIAL_ADMIN_EMAIL"))),
+		ResendAPIKey:          strings.TrimSpace(os.Getenv("RESEND_API_KEY")),
+		ResendFromEmail:       strings.TrimSpace(os.Getenv("RESEND_FROM_EMAIL")),
+		ResendTestTo:          strings.TrimSpace(os.Getenv("RESEND_TEST_TO")),
+		GeocodingBaseURL:      strings.TrimSpace(os.Getenv("GEOCODING_BASE_URL")),
+		GeocodingUserAgent:    strings.TrimSpace(os.Getenv("GEOCODING_USER_AGENT")),
+		GeminiAPIKey:          strings.TrimSpace(os.Getenv("GEMINI_API_KEY")),
+		GeminiModel:           getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
+		SteadfastAPIKey:       strings.TrimSpace(os.Getenv("STEADFAST_API_KEY")),
+		SteadfastSecretKey:    strings.TrimSpace(os.Getenv("STEADFAST_SECRET_KEY")),
+		SteadfastBaseURL:      strings.TrimSpace(os.Getenv("STEADFAST_BASE_URL")),
+		SteadfastWebhookToken: strings.TrimSpace(os.Getenv("STEADFAST_WEBHOOK_TOKEN")),
 	}
 }
 

@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"gorm.io/gorm"
 
@@ -12,6 +13,7 @@ import (
 	"factorymatch/internal/middleware"
 	"factorymatch/internal/models"
 	"factorymatch/internal/services"
+	"factorymatch/internal/steadfast"
 )
 
 // Handler carries the shared dependencies for all endpoints.
@@ -23,8 +25,10 @@ type Handler struct {
 	FrontendOrigin string
 	// geocoder resolves workshop addresses (1.2). Interface so tests can
 	// substitute a fake; nil disables geocoding (fail-soft).
-	geocoder  workshopGeocoder
-	assistant *aiAssistant
+	geocoder              workshopGeocoder
+	assistant             *aiAssistant
+	steadfast             *steadfast.Client
+	SteadfastWebhookToken string
 }
 
 // RegisterRoutes mounts every route on mux.
@@ -50,6 +54,12 @@ func RegisterRoutes(mux *http.ServeMux, db *gorm.DB, cfg config.Config) {
 		cfg.GeminiAPIKey,
 		cfg.GeminiModel,
 	)
+	h.steadfast = steadfast.New(steadfast.Config{
+		BaseURL:   cfg.SteadfastBaseURL,
+		APIKey:    cfg.SteadfastAPIKey,
+		SecretKey: cfg.SteadfastSecretKey,
+	})
+	h.SteadfastWebhookToken = strings.TrimSpace(cfg.SteadfastWebhookToken)
 	h.registerRoutes(mux, cfg)
 }
 
@@ -271,6 +281,12 @@ func (h *Handler) registerRoutes(mux *http.ServeMux, cfg config.Config) {
 	mux.Handle("GET /api/orders/{id}/samples/{sampleId}/photos/{photoId}/download-url", chain(h.downloadSamplePhotoURL, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
 	mux.Handle("POST /api/orders/{id}/samples", chain(h.submitOrderSample, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 	mux.Handle("PATCH /api/orders/{id}/samples/{sampleId}", chain(h.reviewOrderSample, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	// 4.4 Delivery and Acceptance Confirmation.
+	mux.Handle("GET /api/orders/{id}/deliveries", chain(h.listOrderDeliveries, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
+	mux.Handle("POST /api/orders/{id}/deliveries", chain(h.createOrderDelivery, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+	mux.Handle("POST /api/orders/{id}/deliveries/{deliveryId}/refresh", chain(h.refreshOrderDelivery, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
+	mux.Handle("POST /api/orders/{id}/deliveries/{deliveryId}/accept", chain(h.acceptOrderDelivery, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	mux.Handle("POST /api/steadfast/webhook", chain(h.steadfastWebhook, middleware.Logger))
 	// 4.3 Quality Inspection Record Management.
 	mux.Handle("GET /api/orders/{id}/inspections", chain(h.listOrderInspections, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
 	mux.Handle("POST /api/orders/{id}/inspections", chain(h.createOrderInspection, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))

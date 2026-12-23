@@ -311,7 +311,7 @@ func (h *Handler) getOrderPerformanceDashboard(
 
 			if err := tx.Model(&models.Delivery{}).
 				Where("order_id IN (?)", deliveryOrderIDs).
-				Where("acceptance = ? AND outstanding_qty = ?", "full", 0).
+				Where("outstanding_qty = ?", 0).
 				Distinct("order_id").
 				Count(&result.CompletedDeliveries).Error; err != nil {
 				return err

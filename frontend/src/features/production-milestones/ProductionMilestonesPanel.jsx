@@ -5,6 +5,7 @@ import { listOrders } from '../orders/api.js'
 import InspectionPanel from '../quality-inspections/InspectionPanel.jsx'
 import { localDateTime } from '../../services/dates.js'
 import SampleApproval from '../orders/SampleApproval.jsx'
+import DeliveryPanel from '../delivery/DeliveryPanel.jsx'
 
 const labels = { planned: 'Planned', 'in-progress': 'In progress', done: 'Done', overdue: 'Overdue' }
 const colors = { planned: 'bg-cloud text-muted', 'in-progress': 'bg-blue-50 text-brand-dark', done: 'bg-emerald-50 text-success', overdue: 'bg-amber-50 text-warning' }
@@ -80,6 +81,7 @@ function Timeline({ order, user, options, scope, onRefreshOrders }) {
       </div>
       {user.role === 'manufacturer' && !canWrite && <p className="rounded-lg bg-cloud p-3 text-sm text-muted">Editing requires both parties to confirm the order and its status to be in-production.</p>}
       <InspectionPanel order={order} user={user} options={options} scope={scope} />
+      <DeliveryPanel order={order} user={user} options={options} scope={scope} />
       {timeline.isPending ? <p role="status">Loading milestones…</p> : timeline.isError ? <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{timeline.error.message}</p> : <>
         <div className="rounded-xl bg-cloud p-4"><div className="flex flex-wrap justify-between gap-2 text-sm"><span className="font-medium">{completed} of {rows.length} stages completed</span><strong className="text-navy">{percent}%</strong></div><progress className="mt-2 h-3 w-full accent-brand" max={100} value={percent} aria-label="Production progress" /><p className="mt-1 text-xs text-muted">{rows.filter(m => m.effective_status === 'overdue').length} overdue · Progress counts stages, not effort.</p></div>
         {(order.sample_required || rows.some((item) => item.requires_sample_approval)) && <SampleApproval order={order} user={user} options={options} />}

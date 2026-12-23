@@ -371,13 +371,48 @@ type QualityIssueEvent struct {
 
 // Delivery is a 4.4 dispatch / acceptance record.
 type Delivery struct {
+	ID               uint       `gorm:"primaryKey" json:"id"`
+	OrderID          uint       `gorm:"index;not null" json:"order_id"`
+	CreatedByID      uint       `gorm:"index;not null" json:"created_by_id"`
+	DispatchDate     time.Time  `json:"dispatch_date"`
+	DeliveredQty     int        `gorm:"not null" json:"delivered_quantity"`
+	Reference        string     `gorm:"size:255;not null" json:"delivery_reference"`
+	Acceptance       string     `gorm:"size:32" json:"acceptance"` // full, partial, issue
+	AcceptedQty      int        `gorm:"not null;default:0" json:"accepted_quantity"`
+	OutstandingQty   int        `gorm:"not null;default:0" json:"outstanding_quantity"`
+	Invoice          string     `gorm:"size:100;uniqueIndex" json:"invoice"`
+	ConsignmentID    *uint64    `gorm:"uniqueIndex" json:"consignment_id"`
+	TrackingCode     string     `gorm:"size:100" json:"tracking_code"`
+	CourierStatus    string     `gorm:"size:64" json:"courier_status"`
+	TrackingMessage  string     `gorm:"type:text" json:"tracking_message"`
+	CourierUpdatedAt *time.Time `json:"courier_updated_at"`
+	BookingState     string     `gorm:"size:32;not null;default:pending" json:"booking_state"`
+	RecipientName    string     `gorm:"size:100" json:"-"`
+	RecipientPhone   string     `gorm:"size:40" json:"-"`
+	RecipientAddress string     `gorm:"size:490" json:"-"`
+	IssueNotes       string     `gorm:"type:text" json:"issue_notes,omitempty"`
+	AcceptedAt       *time.Time `json:"accepted_at,omitempty"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+}
+
+// DeliveryAcceptance preserves every buyer acceptance or issue action.
+type DeliveryAcceptance struct {
+	ID          uint      `gorm:"primaryKey" json:"id"`
+	DeliveryID  uint      `gorm:"index;not null" json:"delivery_id"`
+	OrderID     uint      `gorm:"index;not null" json:"order_id"`
+	BuyerID     uint      `gorm:"index;not null" json:"buyer_id"`
+	Acceptance  string    `gorm:"size:32;not null" json:"acceptance"`
+	AcceptedQty int       `gorm:"not null;default:0" json:"accepted_quantity"`
+	IssueNotes  string    `gorm:"type:text" json:"issue_notes"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+// DeliveryWebhookEvent records an idempotency key for a processed webhook.
+type DeliveryWebhookEvent struct {
 	ID             uint      `gorm:"primaryKey" json:"id"`
-	OrderID        uint      `gorm:"index" json:"order_id"`
-	DispatchDate   time.Time `json:"dispatch_date"`
-	DeliveredQty   int       `json:"delivered_quantity"`
-	Reference      string    `json:"delivery_reference"`
-	Acceptance     string    `json:"acceptance"` // full, partial, issue
-	OutstandingQty int       `json:"outstanding_quantity"`
+	IdempotencyKey string    `gorm:"size:255;uniqueIndex;not null" json:"-"`
+	EventType      string    `gorm:"size:64" json:"-"`
+	Payload        string    `gorm:"type:text" json:"-"`
 	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
 }
