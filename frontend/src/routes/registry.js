@@ -14,6 +14,7 @@ import {
   Search,
   Settings2,
   ShieldCheck,
+  Sparkles,
   Users,
   Wrench,
 } from 'lucide-react'
@@ -64,6 +65,11 @@ export const routeRegistry = [
     id: 'buyer', path: '/buyer', label: 'Buyer dashboard', group: 'Buyer', roles: ['buyer'],
     icon: LayoutDashboard, nav: false, shell: 'app',
     description: 'Maintain your organization profile and review RFQ and order history.',
+  },
+  {
+    id: 'ai-assistant', path: '/ai-assistant', label: 'AI Assistant', group: 'Buyer', roles: ['buyer'],
+    icon: Sparkles, nav: true, shell: 'app',
+    description: 'Get AI-powered manufacturing guidance, budget planning and workshop recommendations.',
   },
   {
     id: 'rfqs', path: '/rfqs', label: 'My RFQs', group: 'Buyer', roles: ['buyer'],

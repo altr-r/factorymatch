@@ -22,6 +22,7 @@ import { AdminUsersPage } from './features/admin/AdminUsersPage.jsx'
 import { AdminVerificationPage } from './features/admin/AdminVerificationPage.jsx'
 import { appRoutes, authRoutes } from './routes/registry.js'
 import OrderDashboardPage from './features/order-dashboard/OrderDashboardPage.jsx'
+import AIAssistantPage from './features/ai-assistant/AIAssistantPage.jsx'
 
 
 const pages = {
@@ -37,6 +38,7 @@ const pages = {
   quotations: <RFQListPage comparison />,
   'quotation-compare': <SupplierComparisonPage />,
   'order-dashboard': <OrderDashboardPage />,
+  'ai-assistant': <AIAssistantPage />,
   orders: <OrdersPage />,
   manufacturer: <Navigate to="/my-workshop" replace />,
   'my-workshop': <MyWorkshopPage />,
