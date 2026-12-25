@@ -12,7 +12,7 @@ import { request } from '../../services/api.js'
 const monogramColors = ['#1e3a5f', '#2563eb', '#0e7490', '#1d4ed8', '#155e75', '#334155']
 function monogram(name) {
   const words = name.trim().split(/\s+/).filter(Boolean)
-  const initials = (words[0]?.[0] || '?') + (words.length > 1 ? words[words.length - 1][0] : '')
+  const initials = words.slice(0, 2).map((word) => word[0]).join('') || '?'
   let hash = 0
   for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0
   return { initials: initials.toUpperCase(), color: monogramColors[hash % monogramColors.length] }
@@ -24,6 +24,10 @@ const textareaClassName = 'mt-2 w-full rounded-lg border border-line bg-white px
 function formatDate(value) {
   if (!value || value.startsWith('0001-')) return 'Not recorded'
   return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value))
+}
+
+function hasDate(value) {
+  return Boolean(value && !value.startsWith('0001-'))
 }
 
 function ProfileForm({ profile, queryKey, onSaved, onCancel }) {
@@ -141,7 +145,9 @@ function ProfileView({ profile, userId }) {
               <h2 className="mt-1 break-words text-3xl font-semibold tracking-[-0.02em]">{profile.business_name}</h2>
               <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-blue-100">
                 <span className="flex items-center gap-1.5"><MapPin size={15} aria-hidden="true" /> {profile.district}</span>
-                <span className="flex items-center gap-1.5"><CalendarDays size={15} aria-hidden="true" /> Member since {formatDate(profile.created_at)}</span>
+                {hasDate(profile.created_at) && (
+                  <span className="flex items-center gap-1.5"><CalendarDays size={15} aria-hidden="true" /> Member since {formatDate(profile.created_at)}</span>
+                )}
               </p>
             </div>
           </div>
@@ -153,17 +159,17 @@ function ProfileView({ profile, userId }) {
           <Stat icon={Heart} label="Shortlisted workshops" value={shortlistCount} to="/shortlist" />
         </div>
         <div className="grid gap-6 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div>
+          <div className="flex flex-col">
             <h3 className="text-base font-semibold text-navy">About</h3>
-            <p className="mt-3 max-w-3xl whitespace-pre-wrap leading-7 text-ink">{profile.description}</p>
-            <div className="mt-6 flex flex-wrap gap-3 border-t border-line pt-6">
+            <p className="mb-6 mt-3 max-w-3xl whitespace-pre-wrap leading-7 text-ink">{profile.description}</p>
+            <div className="mt-auto flex flex-wrap gap-3 border-t border-line pt-6">
               <Link to="/rfqs/new" className="btn btn-primary"><FilePlus2 size={17} /> Create RFQ</Link>
               <Link to="/search" className="btn btn-secondary">Find workshops</Link>
             </div>
           </div>
-          <aside className="h-fit rounded-xl border border-line bg-cloud/50 p-5">
+          <aside className="flex flex-col rounded-xl border border-line bg-cloud/50 p-5">
             <h3 className="text-base font-semibold text-navy">Contact</h3>
-            <dl className="mt-4 space-y-4 text-sm">
+            <dl className="mt-4 flex flex-1 flex-col justify-between gap-4 text-sm">
               <div><dt className="flex items-center gap-2 font-semibold text-navy"><ContactRound size={15} aria-hidden="true" /> Contact person</dt><dd className="mt-1 text-muted">{profile.contact_person}</dd></div>
               <div><dt className="flex items-center gap-2 font-semibold text-navy"><Mail size={15} aria-hidden="true" /> Contact details</dt><dd className="mt-1 break-words text-muted">{profile.contact_details}</dd></div>
               <div><dt className="flex items-center gap-2 font-semibold text-navy"><MapPin size={15} aria-hidden="true" /> District</dt><dd className="mt-1 text-muted">{profile.district}</dd></div>
