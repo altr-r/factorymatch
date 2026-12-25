@@ -38,5 +38,7 @@ func Migrate(db *gorm.DB) error {
 		&models.QualityIssue{},
 		&models.QualityIssueEvent{},
 		&models.Delivery{},
+		&models.DeliveryAcceptance{},
+		&models.DeliveryWebhookEvent{},
 	)
 }
