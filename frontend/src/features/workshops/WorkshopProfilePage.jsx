@@ -20,7 +20,7 @@ function Stat({ icon: Icon, label, value }) {
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-cloud text-brand"><Icon size={18} aria-hidden="true" /></span>
       <span>
         <span className="block text-xl font-semibold leading-6 text-navy">{value}</span>
-        <span className="block text-sm text-muted">{label}</span>
+        <span className="block whitespace-nowrap text-sm leading-5 text-muted">{label}</span>
       </span>
     </div>
   )
@@ -74,7 +74,7 @@ export function WorkshopProfilePage() {
                 <Stat icon={ShieldCheck} label="Status" value="Approved" />
                 <Stat icon={Wrench} label="Capabilities" value={capabilities.length} />
                 <Stat icon={Images} label="Previous work" value={photos.length ? `${photos.length} photos` : 'None yet'} />
-                <Stat icon={MapPin} label="Operating areas" value={operatingAreas || '—'} />
+                <Stat icon={MapPin} label="Areas" value={operatingAreas || '—'} />
               </div>
               <div className="p-6 sm:p-8">
                 <h3 className="text-base font-semibold text-navy">About this workshop</h3>
@@ -142,9 +142,9 @@ export function WorkshopProfilePage() {
                 <Link className="btn btn-secondary w-full" to="/search"><Search size={17} /> Find similar workshops</Link>
               </div>
             </section>
-            <section aria-label="Workshop contact" className="flex flex-1 flex-col rounded-2xl border border-line bg-white p-5">
+            <section aria-label="Workshop contact" className="rounded-2xl border border-line bg-white p-5">
               <h3 className="font-semibold text-navy">Contact</h3>
-              <dl className="mt-4 flex flex-1 flex-col justify-between gap-4 text-sm">
+              <dl className="mt-4 space-y-4 text-sm">
                 <div><dt className="flex items-center gap-2 font-semibold text-navy"><MapPin size={15} className="text-brand" /> Address</dt><dd className="mt-1 leading-6 text-muted">{workshop.address}</dd></div>
                 <div><dt className="flex items-center gap-2 font-semibold text-navy"><Factory size={15} className="text-brand" /> Operating areas</dt><dd className="mt-1 leading-6 text-muted">{workshop.operating_locations || 'Not specified'}</dd></div>
                 <div><dt className="flex items-center gap-2 font-semibold text-navy"><ContactRound size={15} className="text-brand" /> Contact</dt><dd className="mt-1 leading-6 text-muted">{contactParts.length ? contactParts.map((part) => <span key={part} className="block break-words">{part}</span>) : 'Not specified'}</dd></div>
