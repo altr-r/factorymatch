@@ -44,13 +44,9 @@ export function WorkshopMap({ latitude, longitude, name, address, district, divi
 
   if (latitude == null || longitude == null) return null
 
-  const locationLine = [district, division].filter(Boolean).join(', ')
   return (
     <section aria-label="Workshop location" className="overflow-hidden rounded-2xl border border-line bg-white">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 px-6 pt-5">
-        <h3 className="text-lg font-semibold text-navy">Location</h3>
-        {locationLine && <p className="text-sm text-muted">{locationLine}</p>}
-      </div>
+      <h3 className="px-6 pt-5 text-lg font-semibold text-navy">Location</h3>
       <div ref={containerRef} className="mt-4 h-72 w-full" role="img"
         aria-label={`Map showing ${name || 'workshop'}${address ? ` at ${address}` : ''}`} />
       <p className="px-6 py-3 text-xs text-muted">
