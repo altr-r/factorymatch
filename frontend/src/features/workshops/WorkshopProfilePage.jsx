@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
-import { BadgeCheck, CalendarDays, Camera, ContactRound, Factory, Images, MapPin, Search, Send } from 'lucide-react'
+import { BadgeCheck, CalendarDays, Camera, ContactRound, Factory, Images, MapPin, Search, Send, ShieldCheck, Wrench } from 'lucide-react'
 import { RequestError, WorkspaceContent } from '../../components/WorkspaceContent.jsx'
 import { useAuth } from '../../context/useAuth.js'
 import { API_BASE_URL } from '../../services/api.js'
@@ -14,11 +14,14 @@ function hasDate(value) {
   return Boolean(value && !value.startsWith('0001-'))
 }
 
-function Stat({ label, value }) {
+function Stat({ icon: Icon, label, value }) {
   return (
-    <div className="rounded-xl border border-line bg-white px-4 py-3">
-      <span className="block text-xl font-semibold text-navy">{value}</span>
-      <span className="block text-sm text-muted">{label}</span>
+    <div className="flex items-center gap-3 rounded-xl border border-line bg-white p-4">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-cloud text-brand"><Icon size={18} aria-hidden="true" /></span>
+      <span>
+        <span className="block text-xl font-semibold leading-6 text-navy">{value}</span>
+        <span className="block text-sm text-muted">{label}</span>
+      </span>
     </div>
   )
 }
@@ -44,11 +47,11 @@ export function WorkshopProfilePage() {
   const contactParts = (workshop?.contact_details || '').split(/[·,]/).map((part) => part.trim()).filter(Boolean)
 
   return (
-    <WorkspaceContent title="Workshop profile" description="Verified supplier details, capabilities, and previous work.">
+    <WorkspaceContent title={workshop?.name || 'Workshop profile'} description="Capabilities, previous work, and contact details.">
       <RequestError error={profile.error || shortlist.list.error || shortlist.change.error} />
       {profile.isPending && <p role="status" className="text-muted">Loading workshop…</p>}
       {workshop && (
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="space-y-5">
             <section aria-label="Workshop overview" className="overflow-hidden rounded-2xl border border-line bg-white">
               <div className="bg-navy px-6 py-7 text-white sm:px-8">
@@ -56,10 +59,8 @@ export function WorkshopProfilePage() {
                   <div className="flex min-w-0 items-center gap-4">
                     <span aria-hidden="true" style={{ backgroundColor: mark.color }} className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-2xl font-semibold ring-1 ring-white/25">{mark.initials}</span>
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-blue-200">Verified manufacturer</p>
-                      <h2 className="mt-1 break-words text-3xl font-semibold tracking-[-0.02em]">{workshop.name}</h2>
+                      <p className="text-sm font-semibold text-blue-200">Manufacturer</p>
                       <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-blue-100">
-                        <span className="flex items-center gap-1.5"><MapPin size={15} aria-hidden="true" /> {[workshop.district, workshop.division].filter(Boolean).join(', ') || 'Location not specified'}</span>
                         {hasDate(workshop.created_at) && <span className="flex items-center gap-1.5"><CalendarDays size={15} aria-hidden="true" /> Member since {formatDate(workshop.created_at)}</span>}
                       </p>
                     </div>
@@ -70,10 +71,10 @@ export function WorkshopProfilePage() {
                 </div>
               </div>
               <div className="grid gap-3 border-b border-line bg-cloud/60 p-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
-                <Stat label="Status" value="Approved" />
-                <Stat label="Capabilities" value={capabilities.length} />
-                <Stat label="Previous work" value={photos.length ? `${photos.length} photos` : 'None yet'} />
-                <Stat label="Operating areas" value={operatingAreas || '—'} />
+                <Stat icon={ShieldCheck} label="Status" value="Approved" />
+                <Stat icon={Wrench} label="Capabilities" value={capabilities.length} />
+                <Stat icon={Images} label="Previous work" value={photos.length ? `${photos.length} photos` : 'None yet'} />
+                <Stat icon={MapPin} label="Operating areas" value={operatingAreas || '—'} />
               </div>
               <div className="p-6 sm:p-8">
                 <h3 className="text-base font-semibold text-navy">About this workshop</h3>
@@ -113,10 +114,10 @@ export function WorkshopProfilePage() {
               ) : <p className="mt-4 text-sm text-muted">No capabilities published yet. Buyers cannot match RFQs to this workshop until capabilities are added.</p>}
             </section>
 
-            <section aria-label="Previous work" className="rounded-2xl border border-line bg-white p-6">
+            <section aria-label="Previous work" className={`rounded-2xl border border-line bg-white ${photos.length ? 'p-6' : 'px-6 py-4'}`}>
               <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cloud text-brand"><Images aria-hidden="true" /></span>
-                <div><h3 className="text-xl font-semibold text-navy">Previous work</h3><p className="text-sm text-muted">Photos supplied by the workshop and reviewed during verification.</p></div>
+                <div><h3 className="text-xl font-semibold text-navy">Previous work</h3>{photos.length > 0 && <p className="text-sm text-muted">Photos supplied by the workshop.</p>}</div>
               </div>
               {photos.length ? (
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -127,7 +128,7 @@ export function WorkshopProfilePage() {
                     </figure>
                   ))}
                 </div>
-              ) : <p className="mt-4 text-sm text-muted">No previous-work photos published yet.</p>}
+              ) : <p className="mt-2 text-sm text-muted">No previous-work photos published yet.</p>}
             </section>
           </div>
 
@@ -142,7 +143,7 @@ export function WorkshopProfilePage() {
               </div>
             </section>
             <section aria-label="Workshop contact" className="flex flex-1 flex-col rounded-2xl border border-line bg-white p-5">
-              <h3 className="font-semibold text-navy">Contact and location</h3>
+              <h3 className="font-semibold text-navy">Contact</h3>
               <dl className="mt-4 flex flex-1 flex-col justify-between gap-4 text-sm">
                 <div><dt className="flex items-center gap-2 font-semibold text-navy"><MapPin size={15} className="text-brand" /> Address</dt><dd className="mt-1 leading-6 text-muted">{workshop.address}</dd></div>
                 <div><dt className="flex items-center gap-2 font-semibold text-navy"><Factory size={15} className="text-brand" /> Operating areas</dt><dd className="mt-1 leading-6 text-muted">{workshop.operating_locations || 'Not specified'}</dd></div>
