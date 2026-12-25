@@ -67,6 +67,11 @@ export const routeRegistry = [
     description: 'Maintain your organization profile and review RFQ and order history.',
   },
   {
+    id: 'buyer-profile', path: '/buyer-profile', label: 'Organization profile', group: 'Buyer', roles: ['buyer'],
+    icon: Building2, nav: true, shell: 'app',
+    description: 'Maintain the organization profile manufacturers see when you invite them to quote.',
+  },
+  {
     id: 'ai-assistant', path: '/ai-assistant', label: 'AI Assistant', group: 'Buyer', roles: ['buyer'],
     icon: Sparkles, nav: true, shell: 'app',
     description: 'Get AI-powered manufacturing guidance, budget planning and workshop recommendations.',

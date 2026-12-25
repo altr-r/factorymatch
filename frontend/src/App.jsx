@@ -23,6 +23,7 @@ import { AdminVerificationPage } from './features/admin/AdminVerificationPage.js
 import { appRoutes, authRoutes } from './routes/registry.js'
 import OrderDashboardPage from './features/order-dashboard/OrderDashboardPage.jsx'
 import AIAssistantPage from './features/ai-assistant/AIAssistantPage.jsx'
+import { BuyerProfilePage } from './features/buyer-profile/BuyerProfilePage.jsx'
 
 
 const pages = {
@@ -31,6 +32,7 @@ const pages = {
   'workshop-profile': <WorkshopProfilePage />,
   shortlist: <ShortlistPage />,
   buyer: <Navigate to="/rfqs" replace />,
+  'buyer-profile': <BuyerProfilePage />,
   rfqs: <RFQListPage />,
   'rfq-create': <RFQEditorPage />,
   'rfq-edit': <RFQEditorPage />,
