@@ -10,7 +10,7 @@ import { SaveWorkshop } from './WorkshopCard.jsx'
 import { WorkshopMap } from './WorkshopMap.jsx'
 
 function formatDate(value) {
-  if (!value) return 'Not recorded'
+  if (!value || value.startsWith('0001-')) return 'Not recorded'
   return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value))
 }
 
@@ -27,31 +27,30 @@ export function WorkshopProfilePage() {
   const photos = workshop?.photos || []
 
   return (
-    <WorkspaceContent title="Workshop profile" description="Verified supplier details, capabilities, and previous work."
-      actions={<Link className="btn btn-secondary" to="/search"><Search size={17} /> Search workshops</Link>}>
+    <WorkspaceContent title="Workshop profile" description="Verified supplier details, capabilities, and previous work.">
       <RequestError error={profile.error || shortlist.list.error || shortlist.change.error} />
       {profile.isPending && <p role="status" className="text-muted">Loading workshop…</p>}
       {workshop && (
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="space-y-5">
             <section aria-label="Workshop overview" className="overflow-hidden rounded-2xl border border-line bg-white">
-              <div className="bg-navy px-6 py-7 text-white">
+              <div className="bg-navy px-6 py-7 text-white sm:px-8">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0">
                     <p className="flex items-center gap-2 text-sm font-semibold text-blue-200"><Factory size={16} /> Verified manufacturer</p>
                     <h2 className="mt-2 break-words text-3xl font-semibold tracking-[-0.02em]">{workshop.name}</h2>
-                    <p className="mt-3 flex items-center gap-2 text-sm text-blue-100"><MapPin size={16} /> {[workshop.address, [workshop.district, workshop.division].filter(Boolean).join(', '), workshop.operating_locations].filter(Boolean).join(' · ')}</p>
+                    <p className="mt-3 flex items-center gap-2 text-sm text-blue-100"><MapPin size={16} /> {[workshop.district, workshop.division].filter(Boolean).join(', ') || workshop.operating_locations || 'Location not specified'}</p>
                   </div>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-800 ring-1 ring-inset ring-green-200">
                     <BadgeCheck size={15} /> Admin verified
                   </span>
                 </div>
               </div>
-              <dl className="grid grid-cols-2 divide-x divide-line border-b border-line text-center lg:grid-cols-4">
+              <dl className={`grid grid-cols-2 divide-x divide-line border-b border-line text-center ${photos.length ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
                 <div className="p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Status</dt><dd className="mt-1 font-semibold text-navy">Approved</dd></div>
                 <div className="p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Member since</dt><dd className="mt-1 font-semibold text-navy">{formatDate(workshop.created_at)}</dd></div>
                 <div className="p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Capabilities</dt><dd className="mt-1 font-semibold text-navy">{capabilities.length}</dd></div>
-                <div className="p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Previous work</dt><dd className="mt-1 font-semibold text-navy">{photos.length} photos</dd></div>
+                {photos.length > 0 && <div className="p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Previous work</dt><dd className="mt-1 font-semibold text-navy">{photos.length} photos</dd></div>}
               </dl>
               <div className="p-6">
                 <h3 className="text-lg font-semibold text-navy">About this workshop</h3>
@@ -88,7 +87,7 @@ export function WorkshopProfilePage() {
                     </tbody>
                   </table>
                 </div>
-              ) : <p className="mt-5 rounded-xl border border-dashed border-line bg-cloud p-5 text-muted">No capabilities published yet. Buyers cannot match RFQs to this workshop until capabilities are added.</p>}
+              ) : <p className="mt-5 rounded-xl border border-dashed border-line bg-cloud px-4 py-3 text-sm text-muted">No capabilities published yet. Buyers cannot match RFQs to this workshop until capabilities are added.</p>}
             </section>
 
             <section aria-label="Previous work" className="rounded-2xl border border-line bg-white p-6">
@@ -105,7 +104,7 @@ export function WorkshopProfilePage() {
                     </figure>
                   ))}
                 </div>
-              ) : <p className="mt-5 rounded-xl border border-dashed border-line bg-cloud p-5 text-muted">No previous-work photos published yet.</p>}
+              ) : <p className="mt-5 rounded-xl border border-dashed border-line bg-cloud px-4 py-3 text-sm text-muted">No previous-work photos published yet.</p>}
             </section>
           </div>
 
@@ -119,13 +118,13 @@ export function WorkshopProfilePage() {
                 <Link className="btn btn-secondary w-full" to="/search"><Search size={17} /> Find similar workshops</Link>
               </div>
             </section>
-            <section aria-label="Workshop contact" className="rounded-2xl bg-navy p-5 text-white">
-              <h3 className="font-semibold">Contact and location</h3>
+            <section aria-label="Workshop contact" className="rounded-2xl border border-line bg-white p-5">
+              <h3 className="font-semibold text-navy">Contact and location</h3>
               <dl className="mt-4 space-y-4 text-sm">
-                <div><dt className="flex items-center gap-2 font-semibold text-blue-200"><MapPin size={15} /> Address</dt><dd className="mt-1 leading-6">{workshop.address}</dd></div>
-                <div><dt className="flex items-center gap-2 font-semibold text-blue-200"><Factory size={15} /> Operating areas</dt><dd className="mt-1 leading-6">{workshop.operating_locations || 'Not specified'}</dd></div>
-                <div><dt className="flex items-center gap-2 font-semibold text-blue-200"><ContactRound size={15} /> Contact</dt><dd className="mt-1 break-words leading-6">{workshop.contact_details || 'Not specified'}</dd></div>
-                <div><dt className="flex items-center gap-2 font-semibold text-blue-200"><CalendarDays size={15} /> Profile updated</dt><dd className="mt-1">{formatDate(workshop.updated_at)}</dd></div>
+                <div><dt className="flex items-center gap-2 font-semibold text-navy"><MapPin size={15} className="text-brand" /> Address</dt><dd className="mt-1 leading-6 text-muted">{workshop.address}</dd></div>
+                <div><dt className="flex items-center gap-2 font-semibold text-navy"><Factory size={15} className="text-brand" /> Operating areas</dt><dd className="mt-1 leading-6 text-muted">{workshop.operating_locations || 'Not specified'}</dd></div>
+                <div><dt className="flex items-center gap-2 font-semibold text-navy"><ContactRound size={15} className="text-brand" /> Contact</dt><dd className="mt-1 break-all leading-6 text-muted">{workshop.contact_details || 'Not specified'}</dd></div>
+                <div><dt className="flex items-center gap-2 font-semibold text-navy"><CalendarDays size={15} className="text-brand" /> Profile updated</dt><dd className="mt-1 text-muted">{formatDate(workshop.updated_at)}</dd></div>
               </dl>
             </section>
           </aside>

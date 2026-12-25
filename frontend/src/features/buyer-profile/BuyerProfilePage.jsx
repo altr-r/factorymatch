@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { Building2, ContactRound, FilePlus2, MapPin, Pencil, Save, X } from 'lucide-react'
+import { Building2, CalendarDays, ContactRound, FilePlus2, History, MapPin, Pencil, Save, X } from 'lucide-react'
 import { RequestError, WorkspaceContent } from '../../components/WorkspaceContent.jsx'
 import { useAuth } from '../../context/useAuth.js'
 import { getBuyerProfile, saveBuyerProfile } from './api.js'
@@ -10,7 +10,7 @@ const inputClassName = 'mt-2 h-11 w-full rounded-lg border border-line bg-white 
 const textareaClassName = 'mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm outline-none transition-[border-color,box-shadow] duration-150 focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:bg-cloud'
 
 function formatDate(value) {
-  if (!value) return 'Not recorded'
+  if (!value || value.startsWith('0001-')) return 'Not recorded'
   return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value))
 }
 
@@ -95,10 +95,10 @@ function ProfileForm({ profile, queryKey, onSaved, onCancel }) {
   )
 }
 
-function ProfileView({ profile, onEdit }) {
+function ProfileView({ profile }) {
   return (
     <section aria-label="Organization profile" className="overflow-hidden rounded-2xl border border-line bg-white">
-      <div className="bg-navy px-6 py-7 text-white">
+      <div className="bg-navy px-6 py-7 text-white sm:px-8">
         <p className="text-sm font-semibold text-blue-200">Buyer organization</p>
         <h2 className="mt-2 break-words text-3xl font-semibold tracking-[-0.02em]">{profile.business_name}</h2>
         <p className="mt-3 flex items-center gap-2 text-sm text-blue-100">
@@ -121,19 +121,16 @@ function ProfileView({ profile, onEdit }) {
             <dd className="mt-2 break-words text-sm leading-6 text-muted">{profile.contact_details}</dd>
           </div>
           <div>
-            <dt className="text-sm font-semibold text-navy">Created</dt>
+            <dt className="flex items-center gap-2 text-sm font-semibold text-navy"><CalendarDays size={16} aria-hidden="true" /> Created</dt>
             <dd className="mt-2 text-sm text-muted">{formatDate(profile.created_at)}</dd>
           </div>
           <div>
-            <dt className="text-sm font-semibold text-navy">Last updated</dt>
+            <dt className="flex items-center gap-2 text-sm font-semibold text-navy"><History size={16} aria-hidden="true" /> Last updated</dt>
             <dd className="mt-2 text-sm text-muted">{formatDate(profile.updated_at)}</dd>
           </div>
         </dl>
         <div className="mt-6 flex flex-wrap gap-3 border-t border-line pt-6">
-          <button type="button" onClick={onEdit} className="btn btn-primary">
-            <Pencil size={17} /> Edit profile
-          </button>
-          <Link to="/rfqs/new" className="btn btn-secondary">
+          <Link to="/rfqs/new" className="btn btn-primary">
             <FilePlus2 size={17} /> Create RFQ
           </Link>
         </div>
@@ -178,7 +175,7 @@ export function BuyerProfilePage() {
       )}
       {profileQuery.isSuccess && (
         profile && !editing
-          ? <ProfileView profile={profile} onEdit={() => setEditing(true)} />
+          ? <ProfileView profile={profile} />
           : (
             <div className="space-y-5">
               {!profile && (
