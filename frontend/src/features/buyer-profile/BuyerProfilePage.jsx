@@ -1,17 +1,33 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { Building2, ContactRound, FilePlus2, MapPin, Pencil, Save, X } from 'lucide-react'
+import { Building2, CalendarDays, ContactRound, FilePlus2, Heart, History, Mail, MapPin, Package, Pencil, Save, ScrollText, X } from 'lucide-react'
 import { RequestError, WorkspaceContent } from '../../components/WorkspaceContent.jsx'
 import { useAuth } from '../../context/useAuth.js'
 import { getBuyerProfile, saveBuyerProfile } from './api.js'
+import { buyerRFQsKey, listBuyerRFQs } from '../rfq-status/rfqQueries.js'
+import { listOrders } from '../orders/api.js'
+import { request } from '../../services/api.js'
+
+const monogramColors = ['#1e3a5f', '#2563eb', '#0e7490', '#1d4ed8', '#155e75', '#334155']
+function monogram(name) {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  const initials = words.slice(0, 2).map((word) => word[0]).join('') || '?'
+  let hash = 0
+  for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0
+  return { initials: initials.toUpperCase(), color: monogramColors[hash % monogramColors.length] }
+}
 
 const inputClassName = 'mt-2 h-11 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none transition-[border-color,box-shadow] duration-150 focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:bg-cloud'
 const textareaClassName = 'mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm outline-none transition-[border-color,box-shadow] duration-150 focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:bg-cloud'
 
 function formatDate(value) {
-  if (!value) return 'Not recorded'
+  if (!value || value.startsWith('0001-')) return 'Not recorded'
   return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value))
+}
+
+function hasDate(value) {
+  return Boolean(value && !value.startsWith('0001-'))
 }
 
 function ProfileForm({ profile, queryKey, onSaved, onCancel }) {
@@ -95,50 +111,74 @@ function ProfileForm({ profile, queryKey, onSaved, onCancel }) {
   )
 }
 
-function ProfileView({ profile, onEdit }) {
+function Stat({ icon: Icon, label, value, to }) {
   return (
-    <section aria-label="Organization profile" className="overflow-hidden rounded-2xl border border-line bg-white">
-      <div className="bg-navy px-6 py-7 text-white">
-        <p className="text-sm font-semibold text-blue-200">Buyer organization</p>
-        <h2 className="mt-2 break-words text-3xl font-semibold tracking-[-0.02em]">{profile.business_name}</h2>
-        <p className="mt-3 flex items-center gap-2 text-sm text-blue-100">
-          <MapPin size={16} aria-hidden="true" /> {profile.district}
-        </p>
-      </div>
-      <div className="p-6">
-        <p className="max-w-3xl whitespace-pre-wrap leading-7 text-ink">{profile.description}</p>
-        <dl className="mt-6 grid gap-4 border-t border-line pt-6 sm:grid-cols-2">
-          <div>
-            <dt className="flex items-center gap-2 text-sm font-semibold text-navy">
-              <ContactRound size={16} aria-hidden="true" /> Contact person
-            </dt>
-            <dd className="mt-2 text-sm leading-6 text-muted">{profile.contact_person}</dd>
+    <Link to={to} className="group flex items-center gap-3 rounded-xl border border-line bg-white p-4 transition-[border-color,transform] duration-150 ease-out hover:border-brand/40 active:scale-[0.99]">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-cloud text-brand"><Icon size={18} aria-hidden="true" /></span>
+      <span>
+        <span className="block text-xl font-semibold leading-6 text-navy">{value}</span>
+        <span className="block text-sm text-muted">{label}</span>
+      </span>
+    </Link>
+  )
+}
+
+function ProfileView({ profile, userId }) {
+  const { initials, color } = monogram(profile.business_name)
+  const rfqs = useQuery({ queryKey: buyerRFQsKey(userId), queryFn: ({ signal }) => listBuyerRFQs(signal) })
+  const orders = useQuery({ queryKey: ['orders', userId], queryFn: ({ signal }) => listOrders({ signal }) })
+  const shortlist = useQuery({ queryKey: ['buyer-shortlist', userId], queryFn: ({ signal }) => request('/api/buyer/shortlist', { signal }) })
+  const count = (q, fn) => (q.isSuccess ? fn(q.data) : '—')
+  const openRfqs = count(rfqs, (d) => (Array.isArray(d) ? d.filter((r) => r.status === 'open').length : '—'))
+  const totalRfqs = count(rfqs, (d) => (Array.isArray(d) ? d.length : '—'))
+  const orderCount = count(orders, (d) => d.length)
+  const shortlistCount = count(shortlist, (d) => (Array.isArray(d) ? d.length : '—'))
+
+  return (
+    <div className="space-y-5">
+      <section aria-label="Organization profile" className="overflow-hidden rounded-2xl border border-line bg-white">
+        <div className="bg-navy px-6 py-7 text-white sm:px-8">
+          <div className="flex items-center gap-4">
+            <span aria-hidden="true" style={{ backgroundColor: color }} className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-2xl font-semibold ring-1 ring-white/25">{initials}</span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-blue-200">Buyer organization</p>
+              <h2 className="mt-1 break-words text-3xl font-semibold tracking-[-0.02em]">{profile.business_name}</h2>
+              <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-blue-100">
+                <span className="flex items-center gap-1.5"><MapPin size={15} aria-hidden="true" /> {profile.district}</span>
+                {hasDate(profile.created_at) && (
+                  <span className="flex items-center gap-1.5"><CalendarDays size={15} aria-hidden="true" /> Member since {formatDate(profile.created_at)}</span>
+                )}
+              </p>
+            </div>
           </div>
-          <div>
-            <dt className="flex items-center gap-2 text-sm font-semibold text-navy">
-              <ContactRound size={16} aria-hidden="true" /> Contact details
-            </dt>
-            <dd className="mt-2 break-words text-sm leading-6 text-muted">{profile.contact_details}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-semibold text-navy">Created</dt>
-            <dd className="mt-2 text-sm text-muted">{formatDate(profile.created_at)}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-semibold text-navy">Last updated</dt>
-            <dd className="mt-2 text-sm text-muted">{formatDate(profile.updated_at)}</dd>
-          </div>
-        </dl>
-        <div className="mt-6 flex flex-wrap gap-3 border-t border-line pt-6">
-          <button type="button" onClick={onEdit} className="btn btn-primary">
-            <Pencil size={17} /> Edit profile
-          </button>
-          <Link to="/rfqs/new" className="btn btn-secondary">
-            <FilePlus2 size={17} /> Create RFQ
-          </Link>
         </div>
-      </div>
-    </section>
+        <div className="grid gap-3 border-b border-line bg-cloud/60 p-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+          <Stat icon={ScrollText} label="Open RFQs" value={openRfqs} to="/rfqs" />
+          <Stat icon={ScrollText} label="Total RFQs" value={totalRfqs} to="/rfqs" />
+          <Stat icon={Package} label="Manufacturing orders" value={orderCount} to="/orders" />
+          <Stat icon={Heart} label="Shortlisted workshops" value={shortlistCount} to="/shortlist" />
+        </div>
+        <div className="grid gap-6 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="flex flex-col">
+            <h3 className="text-base font-semibold text-navy">About</h3>
+            <p className="mb-6 mt-3 max-w-3xl whitespace-pre-wrap leading-7 text-ink">{profile.description}</p>
+            <div className="mt-auto flex flex-wrap gap-3 border-t border-line pt-6">
+              <Link to="/rfqs/new" className="btn btn-primary"><FilePlus2 size={17} /> Create RFQ</Link>
+              <Link to="/search" className="btn btn-secondary">Find workshops</Link>
+            </div>
+          </div>
+          <aside className="flex flex-col rounded-xl border border-line bg-cloud/50 p-5">
+            <h3 className="text-base font-semibold text-navy">Contact</h3>
+            <dl className="mt-4 flex flex-1 flex-col justify-between gap-4 text-sm">
+              <div><dt className="flex items-center gap-2 font-semibold text-navy"><ContactRound size={15} aria-hidden="true" /> Contact person</dt><dd className="mt-1 text-muted">{profile.contact_person}</dd></div>
+              <div><dt className="flex items-center gap-2 font-semibold text-navy"><Mail size={15} aria-hidden="true" /> Contact details</dt><dd className="mt-1 break-words text-muted">{profile.contact_details}</dd></div>
+              <div><dt className="flex items-center gap-2 font-semibold text-navy"><MapPin size={15} aria-hidden="true" /> District</dt><dd className="mt-1 text-muted">{profile.district}</dd></div>
+              <div><dt className="flex items-center gap-2 font-semibold text-navy"><History size={15} aria-hidden="true" /> Last updated</dt><dd className="mt-1 text-muted">{formatDate(profile.updated_at)}</dd></div>
+            </dl>
+          </aside>
+        </div>
+      </section>
+    </div>
   )
 }
 
@@ -178,7 +218,7 @@ export function BuyerProfilePage() {
       )}
       {profileQuery.isSuccess && (
         profile && !editing
-          ? <ProfileView profile={profile} onEdit={() => setEditing(true)} />
+          ? <ProfileView profile={profile} userId={user.id} />
           : (
             <div className="space-y-5">
               {!profile && (

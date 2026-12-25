@@ -3,8 +3,10 @@ import { Link } from 'react-router'
 import {
   ArrowRight,
   Building2,
+  BadgeCheck,
   CalendarDays,
   CircleAlert,
+  ContactRound,
   KeyRound,
   Mail,
   Pencil,
@@ -62,7 +64,7 @@ function initials(name) {
 }
 
 function formatDate(value) {
-  if (!value) return 'Not recorded'
+  if (!value || value.startsWith('0001-')) return 'Not recorded'
   return new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
     month: 'short',
@@ -264,7 +266,7 @@ export default function AccountStatusPage() {
               </div>
               <form onSubmit={saveName} className="mt-5 border-t border-line">
                 <div className="flex min-h-[76px] items-center justify-between gap-6 py-4">
-                  <span className="shrink-0 text-sm font-semibold text-muted">Name</span>
+                  <span className="flex shrink-0 items-center gap-2 text-sm font-semibold text-muted"><ContactRound size={16} aria-hidden="true" /> Name</span>
                   {editingName ? (
                     <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
                       <input
@@ -314,11 +316,11 @@ export default function AccountStatusPage() {
                   <dd className="break-all text-right text-sm font-medium text-ink">{account.email.toLowerCase()}</dd>
                 </div>
                 <div className="flex flex-1 items-center justify-between gap-6 py-4">
-                  <dt className="text-sm font-semibold text-muted">Role</dt>
+                  <dt className="flex items-center gap-2 text-sm font-semibold text-muted"><ShieldCheck size={16} aria-hidden="true" /> Role</dt>
                   <dd className="text-sm font-medium text-ink">{roleLabels[account.role] || account.role}</dd>
                 </div>
                 <div className="flex flex-1 items-center justify-between gap-6 py-4">
-                  <dt className="text-sm font-semibold text-muted">Status</dt>
+                  <dt className="flex items-center gap-2 text-sm font-semibold text-muted"><BadgeCheck size={16} aria-hidden="true" /> Status</dt>
                   <dd><StatusPill status={account.status} /></dd>
                 </div>
                 <div className="flex flex-1 items-center justify-between gap-6 py-4">
