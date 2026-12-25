@@ -43,7 +43,7 @@ export const routeRegistry = [
   },
   {
     id: 'account', path: '/account', label: 'Account status', group: 'Account', roles: ['buyer', 'manufacturer', 'admin'],
-    icon: Gauge, nav: false, shell: 'app',
+    icon: Gauge, nav: false, shell: 'app', activeNav: null,
     description: 'Check the registration details and current status for your FactoryMatch account.',
   },
   {
@@ -53,7 +53,7 @@ export const routeRegistry = [
   },
   {
     id: 'workshop-profile', path: '/workshops/:id', label: 'Workshop profile', group: 'Discover', roles: [],
-    icon: Factory, nav: false, shell: 'app',
+    icon: Factory, nav: false, activeNav: 'search', shell: 'app',
     description: 'Read a verified workshop profile, its capabilities, and previous-work photos.',
   },
   {
@@ -63,7 +63,7 @@ export const routeRegistry = [
   },
   {
     id: 'buyer', path: '/buyer', label: 'Buyer dashboard', group: 'Buyer', roles: ['buyer'],
-    icon: LayoutDashboard, nav: false, shell: 'app',
+    icon: LayoutDashboard, nav: false, activeNav: 'rfqs', shell: 'app',
     description: 'Maintain your organization profile and review RFQ and order history.',
   },
   {
@@ -83,17 +83,17 @@ export const routeRegistry = [
   },
   {
     id: 'rfq-create', path: '/rfqs/new', label: 'Create RFQ', group: 'Buyer', roles: ['buyer'],
-    icon: FilePlus2, nav: false, shell: 'app',
+    icon: FilePlus2, nav: false, activeNav: 'rfqs', shell: 'app',
     description: 'Describe the part, quantity, material, tolerances, delivery location, and deadline.',
   },
   {
     id: 'rfq-edit', path: '/rfqs/:id/edit', label: 'Edit RFQ draft', group: 'Buyer', roles: ['buyer'],
-    icon: FilePlus2, nav: false, shell: 'app',
+    icon: FilePlus2, nav: false, activeNav: 'rfqs', shell: 'app',
     description: 'Edit the request and quotation deadline while it is a draft.',
   },
   {
     id: 'rfq-detail', path: '/rfqs/:id', label: 'RFQ detail', group: 'Buyer', roles: ['buyer', 'manufacturer'],
-    icon: ClipboardList, nav: false, shell: 'app',
+    icon: ClipboardList, nav: false, activeNav: { buyer: 'rfqs', manufacturer: 'manufacturer-invitations' }, shell: 'app',
     description: 'Review capability matches, workshop invitations, clarification conversations, and RFQ status.',
   },
   {
@@ -103,7 +103,7 @@ export const routeRegistry = [
   },
   {
     id: 'quotation-compare', path: '/rfqs/:id/quotations/compare', label: 'Compare quotations', group: 'Buyer', roles: ['buyer'],
-    icon: Scale, nav: false, shell: 'app',
+    icon: Scale, nav: false, activeNav: 'quotations', shell: 'app',
     description: 'Compare current quotations and review previous quotation versions.',
   },
   {
@@ -118,7 +118,7 @@ export const routeRegistry = [
   },
   {
     id: 'manufacturer', path: '/manufacturer', label: 'Manufacturer dashboard', group: 'Manufacturer', roles: ['manufacturer'],
-    icon: Gauge, nav: false, shell: 'app',
+    icon: Gauge, nav: false, activeNav: 'my-workshop', shell: 'app',
     description: 'See your workshop status and move to profile, capabilities, orders, and production.',
   },
   {
@@ -143,7 +143,7 @@ export const routeRegistry = [
   },
   {
     id: 'production-milestones', path: '/production/milestones', label: 'Production milestones', group: 'Workspace', roles: ['buyer', 'manufacturer'],
-    icon: ClipboardList, nav: false, shell: 'app',
+    icon: ClipboardList, nav: false, activeNav: { buyer: 'orders', manufacturer: 'production' }, shell: 'app',
     description: 'Track production stages and evidence for an existing manufacturing order.',
   },
   {
@@ -190,12 +190,27 @@ export function roleHomePath(role) {
 }
 
 export function routeAllowsRole(pathname, role) {
-  const route = routeRegistry.find((candidate) => {
+  const route = matchRoute(pathname)
+  if (!route) return false
+  return route.roles.length === 0 || route.roles.includes(role)
+}
+
+function matchRoute(pathname) {
+  const parts = pathname.split('/').filter(Boolean)
+  return routeRegistry.find((candidate) => {
     const pattern = candidate.path.split('/').filter(Boolean)
-    const parts = pathname.split('/').filter(Boolean)
     return pattern.length === parts.length
       && pattern.every((part, index) => part.startsWith(':') || part === parts[index])
   })
-  if (!route) return false
-  return route.roles.length === 0 || route.roles.includes(role)
+}
+
+// Sidebar highlight follows feature ownership, not URL prefix:
+// /rfqs/:id/quotations/compare belongs to Quotations, and
+// /admin/verification highlights only Verification queue, not Admin dashboard.
+export function activeNavId(pathname, role) {
+  const route = matchRoute(pathname)
+  if (!route) return null
+  if (route.nav) return route.id
+  if (!route.activeNav) return null
+  return typeof route.activeNav === 'string' ? route.activeNav : route.activeNav[role] || null
 }

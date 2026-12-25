@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { Factory, Menu, X } from 'lucide-react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router'
-import { navGroups, navRoutes, roleHomePath } from '../routes/registry.js'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router'
+import { activeNavId, navGroups, navRoutes, roleHomePath } from '../routes/registry.js'
 import { useAuth } from '../context/useAuth.js'
 
 function Navigation({ onNavigate, user }) {
+  const { pathname } = useLocation()
+  const activeId = activeNavId(pathname, user?.role)
   const visibleRoutes = navRoutes.filter((route) => route.roles.length === 0 || route.roles.includes(user?.role))
   return (
     <nav aria-label="FactoryMatch" className="space-y-6">
@@ -19,19 +21,18 @@ function Navigation({ onNavigate, user }) {
               .map((route) => {
                 const Icon = route.icon
                 return (
-                  <NavLink
+                  <Link
                     key={route.id}
                     to={route.path}
                     onClick={onNavigate}
-                    className={({ isActive }) =>
-                      `nav-link flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium ${
-                        isActive ? 'bg-white text-navy' : 'text-white/75 hover:bg-white/10 hover:text-white'
-                      }`
-                    }
+                    aria-current={route.id === activeId ? 'page' : undefined}
+                    className={`nav-link flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium ${
+                      route.id === activeId ? 'bg-white text-navy' : 'text-white/75 hover:bg-white/10 hover:text-white'
+                    }`}
                   >
                     <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
                     <span>{route.label}</span>
-                  </NavLink>
+                  </Link>
                 )
               })}
           </div>
@@ -47,6 +48,8 @@ export default function AppShell() {
   const [signingOut, setSigningOut] = useState(false)
   const { user, loading, logout } = useAuth()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const onAccount = pathname === '/account'
   const homePath = user ? roleHomePath(user.role) : '/'
 
   async function handleSignOut() {
@@ -97,7 +100,8 @@ export default function AppShell() {
               <>
                 <Link
                   to="/account"
-                  className="nav-link hidden min-h-11 items-center rounded-lg px-3 text-right sm:flex sm:flex-col sm:justify-center"
+                  aria-current={onAccount ? 'page' : undefined}
+                  className={`nav-link hidden min-h-11 items-center rounded-lg px-3 text-right sm:flex sm:flex-col sm:justify-center ${onAccount ? 'bg-cloud' : ''}`}
                   aria-label={`Account status for ${user.name}`}
                 >
                   <span className="max-w-44 truncate text-sm font-semibold leading-5 text-navy">{user.name}</span>
@@ -155,7 +159,8 @@ export default function AppShell() {
                 <Link
                   to="/account"
                   onClick={() => setMenuOpen(false)}
-                  className="nav-link mt-6 flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-white/75 hover:bg-white/10 hover:text-white"
+                  aria-current={onAccount ? 'page' : undefined}
+                  className={`nav-link mt-6 flex min-h-11 items-center rounded-lg px-3 text-sm font-medium ${onAccount ? 'bg-white text-navy' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}
                 >
                   Account status
                 </Link>
