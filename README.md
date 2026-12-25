@@ -17,7 +17,7 @@ tracking begins.
 | Database | PostgreSQL 16 |
 | ORM | GORM |
 | Auth | bcrypt passwords, HMAC-SHA256 JWT (24 h), token-version revocation |
-| File storage | Cloudinary authenticated raw assets (drawings, sample and workshop photos) |
+| File storage | Cloudinary authenticated raw assets (drawings, sample, inspection and workshop photos) |
 | Email | Resend (optional; award and password-reset email) |
 
 ## Current status
@@ -28,7 +28,8 @@ verification and user-access management, workshop profiles and capabilities,
 workshop search and shortlisting, RFQ creation and status management, technical
 drawing revisions, matching and invitations, clarifications, quotation
 submission and comparison, supplier award, manufacturing-order review and
-confirmation, sample approval, and production milestones.
+confirmation, sample approval, quality inspection records, and production
+milestones.
 
 Manufacturing orders snapshot the awarded specification, including the latest
 revision of each drawing at award time. Buyer and manufacturer confirm the
@@ -37,7 +38,6 @@ order separately; production tracking starts only after both confirm.
 Not yet implemented or incomplete:
 
 - 3.2 quotation revision/withdrawal workflow beyond submitting a new version
-- 4.3 quality inspection records
 - 4.4 delivery and acceptance confirmation
 - 4.5 order dashboard and performance reporting
 - Administrator supporting-document review for workshop verification
@@ -66,7 +66,7 @@ docker compose up -d db
 # 2. Backend configuration
 cp backend/.env.example backend/.env
 # Edit backend/.env: set DATABASE_URL and JWT_SECRET.
-# Set Cloudinary values to enable drawing, sample-photo, and workshop-photo
+# Set Cloudinary values to enable drawing, sample, inspection-photo, and workshop-photo
 # upload and viewing; without them those routes return 503.
 # Set Resend values to enable award/password-reset email.
 

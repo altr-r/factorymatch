@@ -271,6 +271,13 @@ func (h *Handler) registerRoutes(mux *http.ServeMux, cfg config.Config) {
 	mux.Handle("GET /api/orders/{id}/samples/{sampleId}/photos/{photoId}/download-url", chain(h.downloadSamplePhotoURL, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
 	mux.Handle("POST /api/orders/{id}/samples", chain(h.submitOrderSample, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
 	mux.Handle("PATCH /api/orders/{id}/samples/{sampleId}", chain(h.reviewOrderSample, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	// 4.3 Quality Inspection Record Management.
+	mux.Handle("GET /api/orders/{id}/inspections", chain(h.listOrderInspections, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
+	mux.Handle("POST /api/orders/{id}/inspections", chain(h.createOrderInspection, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
+	mux.Handle("GET /api/orders/{id}/inspections/{inspectionId}/photos/{photoId}/view-url", chain(h.inspectionPhotoViewURL, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
+	mux.Handle("POST /api/orders/{id}/inspections/{inspectionId}/issues/{issueId}/flag", chain(h.flagQualityIssue, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
+	mux.Handle("POST /api/orders/{id}/inspections/{inspectionId}/issues/{issueId}/resolve", chain(h.resolveQualityIssue, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleManufacturer)))
+	mux.Handle("POST /api/orders/{id}/inspections/{inspectionId}/issues/{issueId}/close", chain(h.closeQualityIssue, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer)))
 	// 4.2 Production Milestone Tracking (order participants; manufacturer writes).
 	mux.Handle("GET /api/production/orders", chain(h.listProductionOrders, middleware.Logger, middleware.CORS(cfg.FrontendOrigin), authed(models.RoleBuyer, models.RoleManufacturer)))
 	// 4.5 Order Dashboard and Performance Reporting (FAC-39).

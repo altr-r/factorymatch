@@ -129,16 +129,18 @@ export function createManufacturerClarification(invitationId, message) {
   );
 }
 
-export async function requestForm(path, formData) {
-  const token = localStorage.getItem("token");
+export async function requestForm(path, formData, { accessToken, baseUrl = API_BASE_URL, signal } = {}) {
+  const token = accessToken ?? localStorage.getItem("token");
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(`${baseUrl.replace(/\/$/, "")}${path}`, {
       method: "POST",
+      signal,
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: formData,
     });
   } catch (error) {
+    if (error.name === "AbortError") throw error;
     throw new Error(
       "Could not reach the FactoryMatch server. Check that the backend is running and try again.",
       { cause: error },

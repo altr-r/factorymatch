@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { listMilestones, saveMilestone } from './api.js'
 import { listOrders } from '../orders/api.js'
+import InspectionPanel from '../quality-inspections/InspectionPanel.jsx'
 import { localDateTime } from '../../services/dates.js'
 import SampleApproval from '../orders/SampleApproval.jsx'
 
@@ -78,6 +79,7 @@ function Timeline({ order, user, options, scope, onRefreshOrders }) {
         <button type="button" className={buttonClass} disabled={timeline.isFetching || mutation.isPending} onClick={() => { timeline.refetch(); onRefreshOrders() }}>Refresh</button>
       </div>
       {user.role === 'manufacturer' && !canWrite && <p className="rounded-lg bg-cloud p-3 text-sm text-muted">Editing requires both parties to confirm the order and its status to be in-production.</p>}
+      <InspectionPanel order={order} user={user} options={options} scope={scope} />
       {timeline.isPending ? <p role="status">Loading milestones…</p> : timeline.isError ? <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{timeline.error.message}</p> : <>
         <div className="rounded-xl bg-cloud p-4"><div className="flex flex-wrap justify-between gap-2 text-sm"><span className="font-medium">{completed} of {rows.length} stages completed</span><strong className="text-navy">{percent}%</strong></div><progress className="mt-2 h-3 w-full accent-brand" max={100} value={percent} aria-label="Production progress" /><p className="mt-1 text-xs text-muted">{rows.filter(m => m.effective_status === 'overdue').length} overdue · Progress counts stages, not effort.</p></div>
         {(order.sample_required || rows.some((item) => item.requires_sample_approval)) && <SampleApproval order={order} user={user} options={options} />}

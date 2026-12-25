@@ -85,9 +85,9 @@ function OrderReview({ orderId, token, user, onConfirm, confirming }) {
       {order.status === 'awaiting-confirmation' && userConfirmed && (
         <p className="mt-5 text-sm text-muted">You have confirmed. Waiting for the other party before production tracking begins.</p>
       )}
-      {order.status === 'in-production' && (
-        <Link className="btn btn-secondary mt-5" to={`/production/milestones?order=${order.id}`}>Open production timeline</Link>
-      )}
+      <Link className="btn btn-secondary mt-5" to={`/production/milestones?order=${order.id}`}>
+        Open order timeline and inspections
+      </Link>
     </div>
   )
 }
