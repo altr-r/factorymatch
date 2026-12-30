@@ -19,6 +19,18 @@ tracking begins.
 | Auth | bcrypt passwords, HMAC-SHA256 JWT (24 h), token-version revocation |
 | File storage | Cloudinary authenticated raw assets (drawings, sample, inspection and workshop photos) |
 | Email | Resend (optional; award and password-reset email) |
+| Geocoding / maps | Nominatim + Leaflet (workshop profile map pin) |
+| Delivery | Steadfast (delivery booking and tracking) |
+| AI assistant | Google Gemini (buyer procurement assistant, optional) |
+
+## Live deployment
+
+- Frontend: https://factorymatch-tau.vercel.app
+- Backend API: https://factorymatch-api.onrender.com (`GET /healthz`)
+
+The backend runs on Render's free tier and cold-starts after idle time, so
+the first request after a pause can take a while or return 502 while it
+wakes. The database is PostgreSQL on Neon.
 
 ## Current status
 
@@ -28,19 +40,23 @@ verification and user-access management, workshop profiles and capabilities,
 workshop search and shortlisting, RFQ creation and status management, technical
 drawing revisions, matching and invitations, clarifications, quotation
 submission and comparison, supplier award, manufacturing-order review and
-confirmation, sample approval, quality inspection records, and production
-milestones.
+confirmation, sample approval, quality inspection records, production
+milestones, delivery and acceptance, and an order dashboard. A buyer-facing
+AI assistant answers procurement questions when Gemini is configured.
 
 Manufacturing orders snapshot the awarded specification, including the latest
 revision of each drawing at award time. Buyer and manufacturer confirm the
 order separately; production tracking starts only after both confirm.
 
-Not yet implemented or incomplete:
+Known gaps:
 
-- 3.2 quotation revision/withdrawal workflow beyond submitting a new version
-- 4.4 delivery and acceptance confirmation
-- 4.5 order dashboard and performance reporting
-- Administrator supporting-document review for workshop verification
+- C.2 verification documents: admins approve workshops without uploaded
+  trade documents; supporting-document upload and review are not implemented.
+- Award email needs a verified Resend sending domain. With the shared test
+  sender, award email to arbitrary recipients fails while the award itself
+  still commits. Shortlist/RFQ invitation email is not implemented.
+- Steadfast delivery booking needs a valid recipient phone number, which
+  the buyer organisation profile does not yet collect.
 
 ## Layout
 
@@ -124,12 +140,18 @@ verification queue.
 | 1.1 Buyer profile + history | Abdullah Al Noman | FAC-5 |
 | 1.4 Workshop search | Abdullah Al Noman | FAC-3 |
 | 2.1 RFQ creation | Abdullah Al Noman | FAC-27 |
+| 3.2 Quotation revision/withdrawal | Abdullah Al Noman |  |
+| 4.5 Order dashboard | Abdullah Al Noman |  |
+| AI assistant | Abdullah Al Noman |  |
 | 1.3 Capability catalogue | Ziaur Rahman Zia | FAC-7 |
 | 2.3 Matching & invitations | Ziaur Rahman Zia | FAC-38 |
 | 2.4 Clarifications | Ziaur Rahman Zia | FAC-37 |
+| 4.3 Quality inspection | Ziaur Rahman Zia |  |
+| 4.4 Delivery & acceptance | Ziaur Rahman Zia |  |
 | 1.5 Shortlisting | Abrar Md. Mohtasim Mahir | FAC-4 |
 | 2.5 RFQ status/deadlines | Abrar Md. Mohtasim Mahir | FAC-34 |
 | 3.1 Quotation submission | Abrar Md. Mohtasim Mahir | FAC-30 |
+| 3.3 Quotation comparison | Abrar Md. Mohtasim Mahir |  |
 | 3.4 Supplier award | Abrar Md. Mohtasim Mahir | FAC-35 |
 | 4.2 Production milestones | Abrar Md. Mohtasim Mahir | FAC-32 |
 
